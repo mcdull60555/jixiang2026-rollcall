@@ -621,6 +621,9 @@ tr.day-past td:last-child{opacity:1;}
 .rc-row.booked td{background:#f3faff;}
 .ex-tag{display:inline-flex;align-items:center;margin-left:6px;padding:2px 9px;border-radius:99px;background:#dcfce7;color:#166534;border:1px solid #86efac;font-size:12.5px;font-weight:700;white-space:nowrap;vertical-align:middle;}
 .ex-tag.block{display:inline-flex;margin:6px 0 0;white-space:normal;}
+.lt-tag{display:inline-flex;align-items:center;margin-left:6px;padding:2px 9px;border-radius:99px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;font-size:12.5px;font-weight:700;white-space:nowrap;vertical-align:middle;}
+.lt-tag.block{display:inline-flex;margin:6px 0 0;white-space:normal;}
+.rc-row.late td{background:#fffbeb;}
 .rc-row.extra td{background:#f3fdf6;}
 .bk-est.ex{background:#f0fdf4;border-color:#bbf7d0;}
 .rc-bk-field .btn + .btn{margin-left:6px;}
@@ -687,7 +690,7 @@ tr.bk-picked td{background:transparent !important;}
   .rc-bk-field{flex:1 1 100%;display:flex;flex-direction:column;justify-content:flex-start;gap:8px;}
   .rc-bk-field .btn{width:100%;}
   .rc-bk-field .btn + .btn{margin-left:0;}
-  .bk-tag,.ex-tag,.streak-tag{white-space:normal;}
+  .bk-tag,.ex-tag,.lt-tag,.streak-tag{white-space:normal;}
   .card-table .ct-line{white-space:normal;word-break:break-word;}
   .modal{overflow-x:hidden;}
   .modal .table-wrap{max-width:100%;}
@@ -909,6 +912,18 @@ tr.bk-picked td{background:transparent !important;}
         <thead><tr><th><label class="bk-sel"><input type="checkbox" class="bk-chk-all" aria-label="全選">學校</label></th><th>年級班級</th><th>學生姓名</th><th>進班期間</th><th>天數</th><th>原因</th><th>登記者</th><th>狀態</th><th></th></tr></thead>
         <tbody id="ex-tbody"></tbody></table></div>
     </div>
+    <div class="card accent-amber">
+      <h2><span class="dot-sm"></span>晚進班提醒</h2>
+      <p class="hint">學生某一天會比原本的接送時段（例如下午接）晚進班時先在這裡登記，老師點名時會看到「⏰ 晚進班」與備註（例如 17:30 才到），避免以為他沒來。只是提醒，不會改變點名狀態。上方的學校篩選與「顯示已結束」也套用在這裡。老師也可以在點名頁面登記。</p>
+      <div class="lv-quick bk-tools">
+        <button type="button" class="btn btn-primary btn-sm" id="lt-add" onclick="openBookingForm(null,{kind:'late'})">+ 新增晚進班提醒</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="lt-batch" onclick="openBookingBatch('late')">批次登記</button>
+      </div>
+      <div class="bk-selbar hidden" id="lt-selbar"></div>
+      <div class="table-wrap"><table class="bk-table" id="lt-table">
+        <thead><tr><th><label class="bk-sel"><input type="checkbox" class="bk-chk-all" aria-label="全選">學校</label></th><th>年級班級</th><th>學生姓名</th><th>提醒日期</th><th>天數</th><th>備註</th><th>登記者</th><th>狀態</th><th></th></tr></thead>
+        <tbody id="lt-tbody"></tbody></table></div>
+    </div>
   </section>
 
   <section class="section" id="sec-leaves">
@@ -983,7 +998,7 @@ tr.bk-picked td{background:transparent !important;}
         <div class="field-label-text">選擇學校（點一下就進入該校點名）</div>
         <div id="rollcall-school-grid" class="school-grid" role="group" aria-label="選擇學校"></div>
         <select id="rollcall-school-select" class="hidden" aria-hidden="true" tabindex="-1" onchange="loadRollCall()"><option value="">請選擇學校…</option></select>
-        <div class="field rc-bk-field" style="margin-top:4px"><button type="button" class="btn btn-secondary hidden" id="rc-bk-btn" onclick="openTeacherBookings()">📅 預約請假</button><button type="button" class="btn btn-secondary hidden" id="rc-ex-btn" onclick="openTeacherBookings('attend')">📌 臨時進班</button><button type="button" class="btn btn-secondary" id="rc-mk-btn" onclick="openMakeup()">📝 補點名<span class="rc-mk-n hidden" id="rc-mk-n"></span></button></div>
+        <div class="field rc-bk-field" style="margin-top:4px"><button type="button" class="btn btn-secondary hidden" id="rc-bk-btn" onclick="openTeacherBookings()">📅 預約請假</button><button type="button" class="btn btn-secondary hidden" id="rc-ex-btn" onclick="openTeacherBookings('attend')">📌 臨時進班</button><button type="button" class="btn btn-secondary hidden" id="rc-lt-btn" onclick="openTeacherBookings('late')">⏰ 晚進班</button><button type="button" class="btn btn-secondary" id="rc-mk-btn" onclick="openMakeup()">📝 補點名<span class="rc-mk-n hidden" id="rc-mk-n"></span></button></div>
       </div>
       <div id="rc-presence"></div>
       <div id="rollcall-banner"></div>
@@ -1094,7 +1109,7 @@ function errMsg(code) {
     USERNAME_TAKEN: '此帳號已被使用', WRONG_OLD_PASSWORD: '原密碼不正確', PASSWORD_REQUIRED: '請輸入新密碼',
     NAME_REQUIRED: '請輸入名稱', NAME_TOO_LONG: '名稱太長（最多 12 字）', SCHOOL_EXISTS: '已有同名學校',
     STUDENT_NOT_FOUND: '找不到該學生', TEACHER_NOT_FOUND: '找不到該老師', UNKNOWN_ACTION: '後端版本過舊，請重新部署 Code.gs',
-    BUSY: '目前多人同時操作中，請稍後再試一次', DATE_REQUIRED: '請選擇日期', DATE_PAST: '不能設定已經過去的日期', NOT_WEEKEND: '補班補課只能設定在星期六或星期日', NOT_WEEKDAY: '星期六、日本來就放假，不需要設定國定假日', DAY_NOT_FOUND: '這天沒有特別設定（可能已被取消）', DAY_EXISTS: '新的日期已經有設定了，請先取消那天的設定或改選其他日期', INVALID_DAYS: '有日期設定不正確，請檢查後再送出', DAY_CLOSED: '今天不能點名', BOOKING_PAST: '老師只能登記今天（含）以後的預約請假，結束日期不能早於今天', BOOKING_STARTED: '這筆預約已經結束（或要更改開始日期），請聯絡管理員處理', BOOKING_OVERLAP: '這位學生在這段期間已經有預約請假', BOOKING_NO_DAYS: '這段期間沒有上課日（都是例假日、國定假日或學生固定不進班的日子）', BOOKING_RANGE: '結束日期不能早於開始日期', BOOKING_TOO_OLD: '只能補登 40 天內的預約請假', BOOKING_TOO_LONG: '一次最多登記 120 天', BOOKING_NOT_FOUND: '找不到這筆預約（可能已被取消）', EXTRA_NOT_FIXED: '這位學生沒有設定固定不進班，不需要登記臨時進班', EXTRA_OVERLAP: '這位學生在這段期間已經有臨時進班登記', EXTRA_NO_DAYS: '這段期間沒有這位學生固定不進班的上課日，不需要登記', BATCH_EMPTY: '請至少填寫一列', BATCH_NOTHING: '請至少勾選一個要修改的項目', BATCH_TOO_MANY: '一次最多登記 100 列', SCHOOL_NOT_FOUND: '找不到這間學校（可能已被刪除）', GRADE_REQUIRED: '請填寫年級班級', CONTACT_REQUIRED: '請至少填寫一組聯絡人與聯絡電話', INVALID_ROWS: '有學生資料不完整（姓名、年級班級、聯絡人與聯絡電話為必填）', USERNAME_REQUIRED: '請填寫登入帳號', CONFLICT: '這間學校的點名剛被其他老師更新', INCOMPLETE: '還有學生尚未點名', MAKEUP_RANGE: '只能補最近幾天（昨天以前、不含今天）的點名，這天已超過範圍'
+    BUSY: '目前多人同時操作中，請稍後再試一次', DATE_REQUIRED: '請選擇日期', DATE_PAST: '不能設定已經過去的日期', NOT_WEEKEND: '補班補課只能設定在星期六或星期日', NOT_WEEKDAY: '星期六、日本來就放假，不需要設定國定假日', DAY_NOT_FOUND: '這天沒有特別設定（可能已被取消）', DAY_EXISTS: '新的日期已經有設定了，請先取消那天的設定或改選其他日期', INVALID_DAYS: '有日期設定不正確，請檢查後再送出', DAY_CLOSED: '今天不能點名', BOOKING_PAST: '老師只能登記今天（含）以後的預約請假，結束日期不能早於今天', BOOKING_STARTED: '這筆預約已經結束（或要更改開始日期），請聯絡管理員處理', BOOKING_OVERLAP: '這位學生在這段期間已經有預約請假', BOOKING_NO_DAYS: '這段期間沒有上課日（都是例假日、國定假日或學生固定不進班的日子）', BOOKING_RANGE: '結束日期不能早於開始日期', BOOKING_TOO_OLD: '只能補登 40 天內的預約請假', BOOKING_TOO_LONG: '一次最多登記 120 天', BOOKING_NOT_FOUND: '找不到這筆預約（可能已被取消）', EXTRA_NOT_FIXED: '這位學生沒有設定固定不進班，不需要登記臨時進班', EXTRA_OVERLAP: '這位學生在這段期間已經有臨時進班登記', LATE_OVERLAP: '這位學生在這段期間已經有晚進班提醒', LATE_NO_DAYS: '這段期間沒有上課日（都是例假日、國定假日或學生固定不進班的日子）', EXTRA_NO_DAYS: '這段期間沒有這位學生固定不進班的上課日，不需要登記', BATCH_EMPTY: '請至少填寫一列', BATCH_NOTHING: '請至少勾選一個要修改的項目', BATCH_TOO_MANY: '一次最多登記 100 列', SCHOOL_NOT_FOUND: '找不到這間學校（可能已被刪除）', GRADE_REQUIRED: '請填寫年級班級', CONTACT_REQUIRED: '請至少填寫一組聯絡人與聯絡電話', INVALID_ROWS: '有學生資料不完整（姓名、年級班級、聯絡人與聯絡電話為必填）', USERNAME_REQUIRED: '請填寫登入帳號', CONFLICT: '這間學校的點名剛被其他老師更新', INCOMPLETE: '還有學生尚未點名', MAKEUP_RANGE: '只能補最近幾天（昨天以前、不含今天）的點名，這天已超過範圍'
   };
   return map[code] || ('發生錯誤（' + code + '）');
 }
@@ -1835,9 +1850,12 @@ const BK_KIND = {
   leave: { name: '預約請假', icon: '📅', tag: 'bk-tag', range: '請假期間', store: 'bookings', tbody: 'bk-tbody', table: 'bk-table', selbar: 'bk-selbar', cancel: '取消預約',
     empty: '目前沒有進行中或即將開始的預約請假', emptyAll: '沒有預約請假', placeholder: '例如：出國、住院、回老家', unit: '個上課日' },
   attend: { name: '臨時進班', icon: '📌', tag: 'ex-tag', range: '進班期間', store: 'extras', tbody: 'ex-tbody', table: 'ex-table', selbar: 'ex-selbar', cancel: '取消登記',
-    empty: '目前沒有進行中或即將開始的臨時進班', emptyAll: '沒有臨時進班登記', placeholder: '例如：考前加強、臨時補課', unit: '天固定不進班改為進班' }
+    empty: '目前沒有進行中或即將開始的臨時進班', emptyAll: '沒有臨時進班登記', placeholder: '例如：考前加強、臨時補課', unit: '天固定不進班改為進班' },
+  late: { name: '晚進班提醒', icon: '⏰', tag: 'lt-tag', range: '提醒日期', store: 'lates', tbody: 'lt-tbody', table: 'lt-table', selbar: 'lt-selbar', cancel: '取消提醒',
+    empty: '目前沒有進行中或即將開始的晚進班提醒', emptyAll: '沒有晚進班提醒', placeholder: '例如：17:30 才到、上完才藝班再來', unit: '個上課日' }
 };
-function bkK(kind) { return BK_KIND[kind === 'attend' ? 'attend' : 'leave']; }
+function bkKindOf(kind) { return kind === 'attend' ? 'attend' : (kind === 'late' ? 'late' : 'leave'); }
+function bkK(kind) { return BK_KIND[bkKindOf(kind)]; }
 function shortRange(a, b) { return a === b ? shortDate(a) : `${shortDate(a)} ～ ${shortDate(b)}`; }
 function bookingTagHtml(bk, block, kind) {
   if (!bk) return '';
@@ -1861,7 +1879,7 @@ function bkEstimate(start, end, fixedDays, kind) {
   return n;
 }
 function bookingRowsHtml(items, isAdmin, today, kind) {
-  kind = kind === 'attend' ? 'attend' : 'leave';
+  kind = bkKindOf(kind);
   const k = bkK(kind);
   return items.map(x => {
     const st = BK_STATE[x.state];
@@ -1869,7 +1887,7 @@ function bookingRowsHtml(items, isAdmin, today, kind) {
     const oc = (fn) => isAdmin ? ` onclick="${fn}"` : '';   // 老師端的按鈕由 openTeacherBookings 統一綁定
     return `<tr class="bk-${x.state}" data-bk-id="${esc(x.id)}">
       <td><label class="bk-sel"><input type="checkbox" class="bk-chk" data-id="${esc(x.id)}" aria-label="選取 ${esc(x.name)}"${canEdit ? '' : ' disabled'}>${esc(x.schoolName)}</label></td><td><b>${esc(x.grade) || '-'}</b></td><td class="p-name">${esc(x.name)}</td>
-      <td><b>${esc(shortRange(x.startDate, x.endDate))}</b></td><td><span class="lv-days" style="color:${kind === 'attend' ? 'var(--teal)' : 'var(--sky)'}">${x.days}</span> 天</td>
+      <td><b>${esc(shortRange(x.startDate, x.endDate))}</b></td><td><span class="lv-days" style="color:${kind === 'attend' ? 'var(--teal)' : (kind === 'late' ? '#b45309' : 'var(--sky)')}">${x.days}</span> 天</td>
       <td>${esc(x.reason) || '-'}</td><td class="bk-by">${esc(x.createdBy || '-')}${x.createdRole === 'teacher' ? '（老師）' : ''}${x.updatedBy ? `<div class="marked-by">修改：${esc(x.updatedBy)}</div>` : ''}</td>
       <td><span class="pill ${st[1]}">${st[0]}</span></td>
       <td><div class="day-actions">${canEdit
@@ -1881,12 +1899,13 @@ function bookingRowsHtml(items, isAdmin, today, kind) {
 async function loadBookings(silent) {
   if (!STATE.schools || $('bk-school').options.length <= 1) await loadSchools(true);
   const q = { schoolId: $('bk-school').value || null, includePast: $('bk-past').checked };
-  const [r, rx] = await Promise.all([
+  const [r, rx, rl] = await Promise.all([
     api('listBookings', q, { pill: !silent, flash: !silent }),
-    api('listBookings', Object.assign({ kind: 'attend' }, q), { pill: false, flash: false })
+    api('listBookings', Object.assign({ kind: 'attend' }, q), { pill: false, flash: false }),
+    api('listBookings', Object.assign({ kind: 'late' }, q), { pill: false, flash: false })
   ]);
-  STATE.bookings = r; STATE.extras = rx;
-  [['leave', r], ['attend', rx]].forEach(([kind, res]) => {
+  STATE.bookings = r; STATE.extras = rx; STATE.lates = rl;
+  [['leave', r], ['attend', rx], ['late', rl]].forEach(([kind, res]) => {
     const k = bkK(kind);
     $(k.tbody).innerHTML = res.items.length ? bookingRowsHtml(res.items, true, res.today, kind)
       : `<tr><td colspan="9" class="empty">${$('bk-past').checked ? k.emptyAll : k.empty}</td></tr>`;
@@ -1896,7 +1915,7 @@ async function loadBookings(silent) {
 // 新增 / 修改：管理員可選任何學校；老師固定為目前點名的學校
 async function openBookingForm(bookingId, opts) {
   opts = opts || {};
-  const kind = opts.kind === 'attend' ? 'attend' : 'leave';
+  const kind = bkKindOf(opts.kind);
   const isAttend = kind === 'attend';
   const k = bkK(kind);
   const isAdmin = STATE.role === 'admin';
@@ -1922,7 +1941,7 @@ async function openBookingForm(bookingId, opts) {
   };
   const schoolName = sid => ((STATE.schools || []).find(s => s.id === sid) || {}).name || '';
   const modal = buildModal(`${bk ? '修改' : '新增'}${k.name}`, `
-    ${isAttend ? '<p class="hint" style="margin-top:0">期間內學生原本「固定不進班」的日子會改為正常進班，老師點名時會看到「📌 臨時進班」。</p>' : ''}
+    ${isAttend ? '<p class="hint" style="margin-top:0">期間內學生原本「固定不進班」的日子會改為正常進班，老師點名時會看到「📌 臨時進班」。</p>' : (kind === 'late' ? '<p class="hint" style="margin-top:0">這幾天學生會比原本的接送時段晚進班，老師點名時會看到「⏰ 晚進班」與備註。只是提醒，不會改變點名狀態。</p>' : '')}
     ${isAdmin ? `<div class="field"><label for="m-bk-school">學校</label><select id="m-bk-school"${bk ? ' disabled' : ''}>${(STATE.schools || []).map(s => `<option value="${esc(s.id)}"${s.id === schoolId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>`
       : `<div class="hint" style="margin-top:0">學校：<b>${esc(schoolName(schoolId))}</b></div>`}
     <div class="field"><label for="m-bk-student">學生</label><select id="m-bk-student"${bk ? ' disabled' : ''}>${stOpts()}</select></div>
@@ -1931,7 +1950,7 @@ async function openBookingForm(bookingId, opts) {
       <div class="field"><label for="m-bk-end">結束日期</label><input type="date" id="m-bk-end" value="${esc(bk ? bk.endDate : today)}"${isAdmin ? '' : ` min="${esc(today)}"`}></div>
     </div>
     <div class="bk-est${isAttend ? ' ex' : ''}" id="m-bk-est"></div>
-    <div class="field"><label for="m-bk-reason">原因（選填，老師點名時會看到）</label><input id="m-bk-reason" maxlength="30" value="${esc(bk ? bk.reason : '')}" placeholder="${k.placeholder}"></div>
+    <div class="field"><label for="m-bk-reason">${kind === 'late' ? '備註（選填，例如幾點會到，老師點名時會看到）' : '原因（選填，老師點名時會看到）'}</label><input id="m-bk-reason" maxlength="30" value="${esc(bk ? bk.reason : '')}" placeholder="${k.placeholder}"></div>
     ${isAdmin ? '' : `<p class="hint" style="margin:6px 0 0">${startedLock ? `這筆${k.name}已經開始，開始日期不能更改，可以調整結束日期與原因。` : `老師只能登記今天（含）以後的日期。`}</p>`}
   `, async () => {
     const studentId = $('m-bk-student').value, startDate = $('m-bk-start').value, endDate = $('m-bk-end').value || startDate;
@@ -1942,11 +1961,11 @@ async function openBookingForm(bookingId, opts) {
       async () => { if (opts.afterSave) await opts.afterSave(studentId); else await loadBookings(true); },
       res => `同步成功（${bk ? '已修改' : '已登記'}${k.name}，共 ${res.days} ${isAttend ? '天改為進班' : '個上課日'}）`,
       { onError: e => {
-        if ((e.message === 'BOOKING_OVERLAP' || e.message === 'EXTRA_OVERLAP') && e.data && e.data.clash) { toast(`這位學生在 ${shortRange(e.data.clash.startDate, e.data.clash.endDate)} 已經有${k.name}`, true); return true; }
+        if ((e.message === 'BOOKING_OVERLAP' || e.message === 'EXTRA_OVERLAP' || e.message === 'LATE_OVERLAP') && e.data && e.data.clash) { toast(`這位學生在 ${shortRange(e.data.clash.startDate, e.data.clash.endDate)} 已經有${k.name}`, true); return true; }
         return false;
       } });
     return !!r;
-  }, { confirmText: bk ? '儲存修改' : (isAttend ? '登記進班' : '登記預約') });
+  }, { confirmText: bk ? '儲存修改' : (isAttend ? '登記進班' : (kind === 'late' ? '登記提醒' : '登記預約')) });
   if (bk) $('m-bk-student').value = bk.studentId;
   const est = () => {
     const st = students.find(s => s.id === $('m-bk-student').value);
@@ -1959,7 +1978,9 @@ async function openBookingForm(bookingId, opts) {
         ? `${esc(shortRange(s0, s1))}：共 <b>${n}</b> 天固定不進班（${esc(dayNames(st))}）會改為進班<span class="hint" style="margin:0 0 0 6px">（國定假日自動扣除）</span>`
         : `<span class="closed">${esc(shortRange(s0, s1))} 沒有這位學生固定不進班（${esc(dayNames(st))}）的上課日</span>`;
     } else {
-      $('m-bk-est').innerHTML = `${esc(shortRange(s0, s1))}：約 <b>${n}</b> 個上課日要請假<span class="hint" style="margin:0 0 0 6px">（週六日、國定假日、固定不進班自動扣除）</span>`;
+      $('m-bk-est').innerHTML = kind === 'late'
+        ? `${esc(shortRange(s0, s1))}：約 <b>${n}</b> 個上課日會顯示晚進班提醒<span class="hint" style="margin:0 0 0 6px">（週六日、國定假日、固定不進班自動扣除）</span>`
+        : `${esc(shortRange(s0, s1))}：約 <b>${n}</b> 個上課日要請假<span class="hint" style="margin:0 0 0 6px">（週六日、國定假日、固定不進班自動扣除）</span>`;
     }
   };
   $('m-bk-start').addEventListener('change', () => { if (!$('m-bk-end').value || $('m-bk-end').value < $('m-bk-start').value) $('m-bk-end').value = $('m-bk-start').value; est(); });
@@ -1974,12 +1995,12 @@ async function openBookingForm(bookingId, opts) {
 }
 async function deleteBooking(id, opts) {
   opts = opts || {};
-  const kind = opts.kind === 'attend' ? 'attend' : 'leave';
+  const kind = bkKindOf(opts.kind);
   const k = bkK(kind);
   const list = opts.list || (STATE[k.store] && STATE[k.store].items) || [];
   const bk = list.find(x => x.id === id);
   if (!bk) return;
-  const note = kind === 'attend' ? '取消後這幾天恢復為固定不進班；老師已親自點名的狀態不受影響。' : '取消後這幾天不再自動算請假；老師已親自點名的狀態不受影響。';
+  const note = kind === 'attend' ? '取消後這幾天恢復為固定不進班；老師已親自點名的狀態不受影響。' : (kind === 'late' ? '取消後這幾天不再顯示晚進班提醒。' : '取消後這幾天不再自動算請假；老師已親自點名的狀態不受影響。');
   const partial = STATE.role !== 'admin' && bk.startDate < STATE.today;   // 老師取消已開始的預約：只停止今天起的部分
   const ok = await confirmBox(`取消${k.name}`, partial
     ? `<b>${esc(bk.name)}</b> 的${k.name}（<b>${esc(shortRange(bk.startDate, bk.endDate))}</b>${bk.reason ? '，' + esc(bk.reason) : ''}）已經開始。<br>確定從<b>今天起</b>取消嗎？<br><span style="color:var(--muted);font-size:13px">之前已過去的日子保持不變；老師已親自點名的狀態不受影響。</span>`
@@ -2039,7 +2060,7 @@ function bkBatchBad(e, items, box) {
   return true;
 }
 async function openBookingBatchEdit(ids, opts) {
-  const kind = opts.kind === 'attend' ? 'attend' : 'leave';
+  const kind = bkKindOf(opts.kind);
   const k = bkK(kind);
   const isAdmin = STATE.role === 'admin';
   const today = STATE.today;
@@ -2053,7 +2074,7 @@ async function openBookingBatchEdit(ids, opts) {
     <div class="be-grid">
       <label class="chk-inline"><input type="checkbox" id="be-s-on">改開始日期</label><input type="date" id="be-s" disabled${minAttr}>
       <label class="chk-inline"><input type="checkbox" id="be-e-on">改結束日期</label><input type="date" id="be-e" disabled${minAttr}>
-      <label class="chk-inline"><input type="checkbox" id="be-r-on">改原因</label><input id="be-r" maxlength="30" disabled placeholder="留空＝清除原因">
+      <label class="chk-inline"><input type="checkbox" id="be-r-on">改${kind === 'late' ? '備註' : '原因'}</label><input id="be-r" maxlength="30" disabled placeholder="留空＝清除原因">
     </div>
     ${started ? `<p class="hint" style="margin:8px 0 0">其中 <b>${started}</b> 筆已經開始，老師不能改開始日期（只能改結束日期與原因）；要改請聯絡管理員。</p>` : ''}
     <div class="bk-batch-err hidden"></div>
@@ -2081,12 +2102,12 @@ async function openBookingBatchEdit(ids, opts) {
   });
 }
 async function deleteBookingsBatch(ids, opts) {
-  const kind = opts.kind === 'attend' ? 'attend' : 'leave';
+  const kind = bkKindOf(opts.kind);
   const k = bkK(kind);
   const items = ids.map(id => (opts.list || []).find(x => x.id === id)).filter(Boolean);
   if (!items.length) return;
   const partial = STATE.role === 'admin' ? 0 : items.filter(x => x.startDate < STATE.today).length;
-  const note = kind === 'attend' ? '取消後這幾天恢復為固定不進班；老師已親自點名的狀態不受影響。' : '取消後這幾天不再自動算請假；老師已親自點名的狀態不受影響。';
+  const note = kind === 'attend' ? '取消後這幾天恢復為固定不進班；老師已親自點名的狀態不受影響。' : (kind === 'late' ? '取消後這幾天不再顯示晚進班提醒。' : '取消後這幾天不再自動算請假；老師已親自點名的狀態不受影響。');
   const ok = await confirmBox(`批次${k.cancel}`, `確定取消以下 <b>${items.length}</b> 筆${k.name}嗎？
     <div style="margin-top:8px;font-size:13px;max-height:220px;overflow:auto">${items.map(x => `${esc(x.grade) || '-'} ${esc(x.name)}：${esc(shortRange(x.startDate, x.endDate))}${x.reason ? '（' + esc(x.reason) + '）' : ''}`).join('<br>')}</div>
     ${partial ? `<div style="margin-top:8px;font-size:13px">其中 <b>${partial}</b> 筆已經開始，會<b>從今天起</b>取消，之前已過去的日子保持不變。</div>` : ''}
@@ -2102,7 +2123,7 @@ async function deleteBookingsBatch(ids, opts) {
 // 批次登記：每一列各自選學生、期間與原因（可用上方「快速填入」一次套用相同期間）
 async function openBookingBatch(kind, opts) {
   opts = opts || {};
-  kind = kind === 'attend' ? 'attend' : 'leave';
+  kind = bkKindOf(kind);
   const isAttend = kind === 'attend';
   const k = bkK(kind);
   const isAdmin = STATE.role === 'admin';
@@ -2136,7 +2157,7 @@ async function openBookingBatch(kind, opts) {
   const modal = buildModal(`批次登記${k.name}`, `
     <p class="hint" style="margin-top:0">每一列選一位學生，填上<b>這位學生自己的</b>開始與結束日期（只有一天就兩格填同一天）。${isAttend
       ? '期間內學生原本固定不進班的日子會改為進班；學生選單只列出有固定不進班的學生。'
-      : '週六日、國定假日、學生固定不進班的日子不算天數。'}完全空白的列會略過。</p>
+      : (kind === 'late' ? '這幾天老師點名時會顯示「⏰ 晚進班」與備註（例如 17:30 才到）；週六日、國定假日、學生固定不進班的日子不算天數。' : '週六日、國定假日、學生固定不進班的日子不算天數。')}完全空白的列會略過。</p>
     ${isAdmin ? `<div class="field"><label for="bb-school">學校</label><select id="bb-school">${(STATE.schools || []).map(s => `<option value="${esc(s.id)}"${s.id === schoolId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>`
       : `<div class="hint" style="margin-top:0">學校：<b>${esc(schoolName(schoolId))}</b>（老師只能登記今天以後的日期）</div>`}
     <div class="bd-range">
@@ -2154,7 +2175,7 @@ async function openBookingBatch(kind, opts) {
       <button type="button" class="btn btn-secondary btn-sm" id="bb-q-all">期間套用到全部列</button>
     </div>
     <div class="batch-scroll bb-scroll"><table class="batch-table bb-table">
-      <thead><tr><th>#</th><th>學生 <span class="req">*</span></th><th>開始 <span class="req">*</span></th><th>結束</th><th>天數</th><th>原因（選填）</th><th></th></tr></thead>
+      <thead><tr><th>#</th><th>學生 <span class="req">*</span></th><th>開始 <span class="req">*</span></th><th>結束</th><th>天數</th><th>${kind === 'late' ? '備註' : '原因'}（選填）</th><th></th></tr></thead>
       <tbody id="bb-body"></tbody></table></div>
     <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
       <button type="button" class="btn btn-secondary btn-sm" id="bb-add1">+ 新增一列</button>
@@ -2308,7 +2329,7 @@ async function refreshRollCallKeepEdits(changedId) {
 }
 // 老師端：查看並登記目前學校的預約請假 / 臨時進班
 async function openTeacherBookings(kind) {
-  kind = kind === 'attend' ? 'attend' : 'leave';
+  kind = bkKindOf(kind);
   const k = bkK(kind);
   const rc = STATE.rollcall;
   if (!rc) return;
@@ -2319,12 +2340,13 @@ async function openTeacherBookings(kind) {
   const modal = buildModal(`${k.name}：${school ? school.name : ''}`, `
     <p class="hint" style="margin-top:0">${kind === 'attend'
       ? '固定不進班的學生因臨時或考前加強要來上課時在這裡登記，那幾天就會變成一般進班，點名時不會再顯示固定不進班。'
-      : '家長事先告知請假時在這裡登記，到了那幾天學生會自動算「請假」。'}</p>
+      : (kind === 'late' ? '學生某幾天會比原本的接送時段晚進班時在這裡登記，點名時會顯示「⏰ 晚進班」與備註，只是提醒，不會改變點名狀態。'
+      : '家長事先告知請假時在這裡登記，到了那幾天學生會自動算「請假」。')}</p>
     <button type="button" class="btn ${kind === 'attend' ? 'btn-teal' : 'btn-primary'} btn-sm" id="t-bk-add">+ 新增${k.name}</button>
     <button type="button" class="btn btn-secondary btn-sm" id="t-bk-batch">批次登記</button>
     <div class="bk-selbar hidden" style="margin-top:12px"></div>
     <div class="table-wrap" style="margin-top:12px"><table class="bk-table">
-      <thead><tr><th><label class="bk-sel"><input type="checkbox" class="bk-chk-all" aria-label="全選">學校</label></th><th>年級班級</th><th>學生姓名</th><th>${k.range}</th><th>天數</th><th>原因</th><th>登記者</th><th>狀態</th><th></th></tr></thead>
+      <thead><tr><th><label class="bk-sel"><input type="checkbox" class="bk-chk-all" aria-label="全選">學校</label></th><th>年級班級</th><th>學生姓名</th><th>${k.range}</th><th>天數</th><th>${kind === 'late' ? '備註' : '原因'}</th><th>登記者</th><th>狀態</th><th></th></tr></thead>
       <tbody>${list.length ? bookingRowsHtml(list, false, r.today, kind) : `<tr><td colspan="9" class="empty">這間學校目前沒有${k.name}</td></tr>`}</tbody></table></div>
   `, null, { hideConfirm: true, wide: true });
   // 清單內的按鈕改成老師端版本
@@ -2489,7 +2511,7 @@ function renderMarquee() {
   });
   const n = left.reduce((a, g) => a + g.un.length, 0);
   const where = scope && schools[0] ? schools[0].name + ' ' : '';
-  const who = x => `${x.tag ? '📌' : ''}${x.name}(${x.grade || '-'})${x.tag ? '固定' + x.tag : ''}`;
+  const who = x => `${x.tag ? '📌' : ''}${x.name}(${x.grade || '-'})${x.tag ? '固定' + x.tag : ''}${x.late ? ' ' + x.late : ''}`;
   let text, cls;
   if (!total) { text = `${def.icon} ${where}今天沒有${def.label}要點名的學生`; cls = 'done'; }
   else if (!n) { text = `✅ ${where}${def.label}已全部點完名，辛苦了！`; cls = 'done'; }
@@ -3437,6 +3459,7 @@ async function loadRollCall(silent, opts) {
   const container = $('rollcall-container');
   $('rc-bk-btn').classList.toggle('hidden', !schoolId);
   $('rc-ex-btn').classList.toggle('hidden', !schoolId);
+  $('rc-lt-btn').classList.toggle('hidden', !schoolId);
   try { localStorage.setItem(lastSchoolKey(), schoolId); } catch (e) {}
   renderSchoolGrid();
   if (SAVE.queue.size) { try { await flushMarks(); } catch (e) {} }   // 換學校前先存好
@@ -3538,9 +3561,9 @@ function fixedModeTagHtml(mode) {
 function rcRowHtml(st) {
   const s = st.status || '';
   return `
-      <tr class="rc-row${st.isFixedOff ? ' fixed' : ''}${st.booking ? ' booked' : ''}${st.extra && !st.booking ? ' extra' : ''}" data-sid="${esc(st.id)}" data-name="${esc(st.name)}" data-fixed="${st.isFixedOff ? 1 : 0}" data-default="${esc(st.defaultStatus || (st.isFixedOff ? 'fixedOff' : ''))}" data-booked="${st.booking ? 1 : 0}" data-bkreason="${esc(st.booking ? st.booking.reason : '')}" data-status="${esc(s)}" data-pk="${esc(st.pickup || st.slot || '')}" data-pks="${esc([st.pickup, st.pickupSrc, st.pickupReason].join('|'))}">
+      <tr class="rc-row${st.isFixedOff ? ' fixed' : ''}${st.booking ? ' booked' : ''}${st.extra && !st.booking ? ' extra' : ''}${st.late && !st.booking ? ' late' : ''}" data-sid="${esc(st.id)}" data-name="${esc(st.name)}" data-fixed="${st.isFixedOff ? 1 : 0}" data-default="${esc(st.defaultStatus || (st.isFixedOff ? 'fixedOff' : ''))}" data-booked="${st.booking ? 1 : 0}" data-bkreason="${esc(st.booking ? st.booking.reason : '')}" data-status="${esc(s)}" data-pk="${esc(st.pickup || st.slot || '')}" data-pks="${esc([st.pickup, st.pickupSrc, st.pickupReason].join('|'))}">
         <td><b>${esc(st.grade) || '-'}</b></td>
-        <td>${personCellHtml(st, st.isFixedOff, true, true)}<div class="pk-slot">${pickupTagHtml(st, true)}</div>${fixedModeTagHtml(st.fixedMode)}${st.extra ? bookingTagHtml(st.extra, true, 'attend') : ''}${st.booking ? bookingTagHtml(st.booking, true) : ''}</td>
+        <td>${personCellHtml(st, st.isFixedOff, true, true)}<div class="pk-slot">${pickupTagHtml(st, true)}</div>${fixedModeTagHtml(st.fixedMode)}${st.extra ? bookingTagHtml(st.extra, true, 'attend') : ''}${st.late ? bookingTagHtml(st.late, true, 'late') : ''}${st.booking ? bookingTagHtml(st.booking, true) : ''}</td>
         <td><div class="st-group" role="group" aria-label="${esc(st.name)} 出席狀態">
           ${PICK.map(k => `<button type="button" class="st-btn st-${k}${s === k ? ' on' : ''}" data-st="${k}" aria-pressed="${s === k}">${STATUS[k].label}</button>`).join('')}
         </div>${noteHtml(st)}</td>

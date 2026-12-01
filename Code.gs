@@ -19,7 +19,7 @@ var MAKEUP_DAYS = 7;          // 老師可以補點名的天數：昨天往前�
 var RETENTION_DAYS = 40;      // 點名紀錄保留天數：超過 40 天的舊資料於每天凌晨 3 點自動清除
 var SESSION_HOURS = 12;       // 登入 token 最長有效時數 (前端另外有閒置 60 分鐘自動登出)
 var TZ = 'Asia/Taipei';
-var SCHEMA_VERSION = 'schema_v11';
+var SCHEMA_VERSION = 'schema_v12';
 var DEFAULT_CONTACT_TYPES = ['爸爸', '媽媽', '住家'];
 var VALID_STATUS = ['present', 'selfDrop', 'selfWalk', 'leave', 'fixedOff', ''];
 
@@ -34,6 +34,7 @@ var SHEET_SUBMISSIONS = 'Submissions';
 var SHEET_SPECIAL = 'SpecialDays';
 var SHEET_BOOKINGS = 'LeaveBookings';
 var SHEET_EXTRAS = 'ExtraClasses';
+var SHEET_LATE = 'LateArrivals';
 var SHEET_PICKUP = 'PickupOverrides';
 var SHEET_ALLNOON = 'AllNoonDays';
 
@@ -70,6 +71,8 @@ var HEADERS = {
   LeaveBookings: ['id', 'schoolId', 'studentId', 'startDate', 'endDate', 'reason', 'createdBy', 'createdRole', 'createdAt', 'updatedBy', 'updatedAt'],
   // 臨時進班：固定不進班的學生因臨時或考前加強要進班，期間內固定不進班的日子改為正常進班
   ExtraClasses: ['id', 'schoolId', 'studentId', 'startDate', 'endDate', 'reason', 'createdBy', 'createdRole', 'createdAt', 'updatedBy', 'updatedAt'],
+  // 晚進班提醒：學生某幾天會比原本的接送時段（例如下午接）晚進班，只是提醒老師，不影響點名狀態
+  LateArrivals: ['id', 'schoolId', 'studentId', 'startDate', 'endDate', 'reason', 'createdBy', 'createdRole', 'createdAt', 'updatedBy', 'updatedAt'],
   // 單日例外：某位學生某一天改成中午接（noon）或下午接（pm），優先於年級規則、每週調整與「全部中午接」
   PickupOverrides: ['id', 'schoolId', 'studentId', 'date', 'slot', 'reason', 'createdBy', 'createdAt'],
   // 全部中午接的日子（休業式、結業式）：這天所有年級都中午接，個別例外用單日例外調整
@@ -719,6 +722,8 @@ function actionGetMarquee(body) {
     var s = ctx.status(st.id, today);
     if (s === 'fixedOff' || s === 'leave') return;
     var item = { id: st.id, name: st.name, grade: String(st.grade || ''), marked: !!s };
+    var lb = ctx.lateOn(st.id, today);
+    if (lb) item.late = lateLabel_(lb);
     var p = pickupSlotFor_(st, today, ctx, pk);
     if (p) map[st.schoolId][p.slot].push(item);
     else { item.tag = parseDays_(st.selfDropDays).indexOf(wd) !== -1 ? '自送' : '自走'; map[st.schoolId][pickupInfo_(st, today, pk).slot === 'noon' ? 'noon' : 'pm'].push(item); }
@@ -1256,9 +1261,9 @@ function actionEditSpecialDay(body) {
 
 // ---------- 預約請假 ----------
 var BOOKING_MAX_DAYS = 120;   // 一次最多登記 120 天
-// kind：'leave' = 預約請假（LeaveBookings）、'attend' = 臨時進班（ExtraClasses），兩者共用同一套登記流程
-function bkKind_(k) { return k === 'attend' ? 'attend' : 'leave'; }
-function bkSheet_(kind) { return kind === 'attend' ? SHEET_EXTRAS : SHEET_BOOKINGS; }
+// kind：'leave' = 預約請假（LeaveBookings）、'attend' = 臨時進班（ExtraClasses）、'late' = 晚進班提醒（LateArrivals），三者共用同一套登記流程
+function bkKind_(k) { return k === 'attend' ? 'attend' : (k === 'late' ? 'late' : 'leave'); }
+function bkSheet_(kind) { return kind === 'attend' ? SHEET_EXTRAS : (kind === 'late' ? SHEET_LATE : SHEET_BOOKINGS); }
 function bookings_(kind) {
   return sheetToObjects(bkSheet_(bkKind_(kind))).map(function (b) {
     return { id: String(b.id), schoolId: String(b.schoolId), studentId: String(b.studentId), startDate: String(b.startDate),
@@ -1338,15 +1343,15 @@ function checkBooking_(s, ctx, kind, input, all) {
   var clash = all.filter(function (b) {
     return b.studentId === st.id && (!old || b.id !== old.id) && b.startDate <= end && start <= b.endDate;
   })[0];
-  if (clash) return { error: kind === 'attend' ? 'EXTRA_OVERLAP' : 'BOOKING_OVERLAP', clash: bookingBrief_(clash) };
+  if (clash) return { error: kind === 'attend' ? 'EXTRA_OVERLAP' : (kind === 'late' ? 'LATE_OVERLAP' : 'BOOKING_OVERLAP'), clash: bookingBrief_(clash) };
   var days = bookingDays_(ctx, st.id, start, end, kind);
-  if (!days.length) return { error: kind === 'attend' ? 'EXTRA_NO_DAYS' : 'BOOKING_NO_DAYS' };
+  if (!days.length) return { error: kind === 'attend' ? 'EXTRA_NO_DAYS' : (kind === 'late' ? 'LATE_NO_DAYS' : 'BOOKING_NO_DAYS') };
   return { st: st, start: start, end: end, reason: String(input.reason || '').trim().slice(0, 30), days: days.length, old: old };
 }
 function bookingRow_(s, kind, c, now) {
   var old = c.old;
   return {
-    id: old ? old.id : genId(kind === 'attend' ? 'EX' : 'BK'), schoolId: c.st.schoolId, studentId: c.st.id, startDate: c.start, endDate: c.end,
+    id: old ? old.id : genId(kind === 'attend' ? 'EX' : (kind === 'late' ? 'LT' : 'BK')), schoolId: c.st.schoolId, studentId: c.st.id, startDate: c.start, endDate: c.end,
     reason: c.reason,
     createdBy: old ? old.createdBy : s.name, createdRole: old ? old.createdRole : s.role, createdAt: old ? old.createdAt : now,
     updatedBy: old ? s.name : '', updatedAt: old ? now : ''
@@ -1530,6 +1535,14 @@ function statusCtx_() {
     }
     return null;
   };
+  var lt = {};
+  bookings_('late').forEach(function (b) { (lt[b.studentId] = lt[b.studentId] || []).push(b); });
+  var lateOn = function (sid, d) {   // 這天有登記晚進班提醒（只在上課日、學生當天不是固定不進班時顯示）
+    if (!isOpen(d) || isFixed(sid, d)) return null;
+    var list = lt[sid] || [];
+    for (var i = 0; i < list.length; i++) if (list[i].startDate <= d && d <= list[i].endDate) return list[i];
+    return null;
+  };
   var teacherSet = function (a) {   // 老師親自點的狀態（不含系統預設值）
     if (!a) return '';
     var v = effectiveStatus_(a);
@@ -1549,7 +1562,7 @@ function statusCtx_() {
   // 系統預設值：預約請假 > 固定不進班
   var defaultOf = function (sid, d) { return bookingOn(sid, d) ? 'leave' : (isFixed(sid, d) ? 'fixedOff' : ''); };
   return { today: today, rec: rec, fixed: fixed, stMap: stMap, isOpen: isOpen, isFixed: isFixed, isFixedBase: isFixedBase, wdOf: wdOf,
-    extras: ex, extraOn: extraOn, bookings: bk, bookingOn: bookingOn, teacherSet: teacherSet, status: status, defaultOf: defaultOf };
+    extras: ex, extraOn: extraOn, lates: lt, lateOn: lateOn, bookings: bk, bookingOn: bookingOn, teacherSet: teacherSet, status: status, defaultOf: defaultOf };
 }
 function leaveStreakCtx_() { return statusCtx_(); }
 function leaveStreaks_(date, studentIds, ctx) {
@@ -1796,6 +1809,7 @@ function actionGetRollCall(body) {
     var so = studentOut_(st);
     var isFixedOff = ctx.isFixed(st.id, date);   // 臨時進班的日子不算固定不進班
     var exb = ctx.extraOn(st.id, date);
+    var lateB = ctx.lateOn(st.id, date);
     var existing = attMap[st.id];
     var primary = so.contacts.filter(function (c) { return c.primary; })[0] || null;
     var status = ctx.status(st.id, date);
@@ -1809,7 +1823,7 @@ function actionGetRollCall(body) {
       contacts: so.contacts, note: so.note, status: status, defaultStatus: ctx.defaultOf(st.id, date), fixedOffDays: so.fixedOffDays,
       // 今天是這位學生固定的自送／自走日：只當提示，不自動預填狀態（要老師確認到班後再點）
       fixedMode: so.selfDropDays.indexOf(wd) !== -1 ? 'selfDrop' : (so.selfWalkDays.indexOf(wd) !== -1 ? 'selfWalk' : ''),
-      booking: bk ? bookingBrief_(bk) : null, extra: exb ? bookingBrief_(exb) : null,
+      booking: bk ? bookingBrief_(bk) : null, extra: exb ? bookingBrief_(exb) : null, late: lateB ? bookingBrief_(lateB) : null,
       markedBy: byTeacher ? existing.teacherName : '', markedAt: byTeacher ? String(existing.submittedAt) : ''
     };
   });
@@ -2266,6 +2280,8 @@ function cleanupOldRecords() {
     if (oldB.length) deleteRows_(SHEET_BOOKINGS, oldB);
     var oldE = sheetToObjects(SHEET_EXTRAS).filter(function (b) { return String(b.endDate) < cutoff; });
     if (oldE.length) deleteRows_(SHEET_EXTRAS, oldE);
+    var oldL = sheetToObjects(SHEET_LATE).filter(function (b) { return String(b.endDate) < cutoff; });
+    if (oldL.length) deleteRows_(SHEET_LATE, oldL);
   });
   cleanupExpiredSessions_();
 }
@@ -2503,6 +2519,8 @@ function unmarkedBySlot_(date) {
   sheetToObjects(SHEET_STUDENTS).forEach(function (st) {
     if (!isActive_(st.active) || !schools[st.schoolId]) return;
     var stt = ctx.status(st.id, today);
+    var lb = ctx.lateOn(st.id, today);
+    if (lb && stt !== 'leave') st = Object.assign({}, st, { lateNote: lateLabel_(lb) });   // 晚進班的學生照樣列在未點名，名字後面加註記
     if (stt === 'leave') {   // 請假的另外記下來，只給查詢指令顯示（不算未點名）
       var bk = ctx.bookingOn(st.id, today), lv = Object.assign({}, st, { reason: bk ? String(bk.reason || '') : '' });
       schools[st.schoolId][pickupInfo_(st, today, pk).slot === 'noon' ? 'leaveNoon' : 'leavePm'].push(lv);
@@ -2708,7 +2726,8 @@ function lineSchoolSections_(d, items, fmt, rc) {
     return { head: '🏫 ' + d.schools[sid], right: by[sid].length + ' 人', rc: rc, rows: sortStudents(by[sid]).map(fmt) };
   });
 }
-function lineWho_(st) { return st.name + '（' + st.grade + '）'; }
+function lateLabel_(b) { return '⏰ 晚進班' + (b && b.reason ? ' ' + b.reason : ''); }   // 晚進班提醒的簡短文字
+function lineWho_(st) { return st.name + '（' + st.grade + '）' + (st.lateNote ? ' ' + st.lateNote : ''); }
 function lineBk_(b) { return lineSpan_(b.startDate, b.endDate) + (b.reason ? '｜' + b.reason : ''); }
 
 // slot：'noon' 只列中午、'pm' 只列下午（固定自走／自送依他們選的時段列在中午或下午）、不給＝全部
@@ -2954,6 +2973,7 @@ function lineCmdStudent_(name) {
     var upcoming = function (list) { return (list || []).filter(function (b) { return b.endDate >= d.today; }).sort(function (a, b) { return a.startDate < b.startDate ? -1 : 1; }).slice(0, 5); };
     upcoming(d.ctx.bookings[st.id]).forEach(function (b) { rows.push({ t: '🔴 預約請假 ' + lineBk_(b), c: 'red' }); });
     upcoming(d.ctx.extras[st.id]).forEach(function (b) { rows.push({ t: '🟢 臨時進班 ' + lineBk_(b), c: 'green' }); });
+    upcoming(d.ctx.lates[st.id]).forEach(function (b) { rows.push({ t: '⏰ 晚進班 ' + lineBk_(b), c: 'pin' }); });
     return { head: '👤 ' + lineWho_(st), right: d.schools[st.schoolId], rc: 'gray', rows: rows };
   });
   return lineCard_({
