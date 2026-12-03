@@ -2526,8 +2526,11 @@ function unmarkedBySlot_(date) {
       schools[st.schoolId][pickupInfo_(st, today, pk).slot === 'noon' ? 'leaveNoon' : 'leavePm'].push(lv);
       return;
     }
-    // 今天固定自走／自送的人（不管點了沒）都記下來，通知最下面固定列出，不計入人數
+    // 今天固定自走／自送的人（不管點了沒）＋當天被點成自走／自送的人都記下來，通知最下面列出，不計入人數
     var selfTag = (wd >= 1 && wd <= 5 && stt !== 'fixedOff') ? (parseDays_(st.selfDropDays).indexOf(wd) !== -1 ? '自送' : (parseDays_(st.selfWalkDays).indexOf(wd) !== -1 ? '自走' : '')) : '';
+    // 老師當天實際點成自送／自走的（不是固定的、臨時點的）也要列出，以實際點名結果為準，一樣不計入人數
+    if (stt === 'selfDrop') selfTag = '自送';
+    else if (stt === 'selfWalk') selfTag = '自走';
     if (selfTag) schools[st.schoolId].selfAll.push(Object.assign({}, st, { tag: selfTag, marked: !!stt, slot: pickupInfo_(st, today, pk).slot }));
     if (stt) return;
     if (ctx.isFixed(st.id, today)) return;   // 其他日子沒有紀錄的固定不進班不算未點名
@@ -2542,7 +2545,7 @@ function unmarkedBySlot_(date) {
   return { date: today, schools: schools };
 }
 
-// 固定自走／自送的名單（不計入人數）：slot 篩中午／下午，shownIds＝已經列在上面的人（不重複列）
+// 自走／自送的名單（固定的＋當天點名點成的，不計入人數）：slot 篩中午／下午，shownIds＝已經列在上面的人（不重複列）
 function lineSelfRows_(sc, slot, shownIds) {
   var list = sortStudents(sc.selfAll.filter(function (st) { return (!slot || st.slot === slot) && !shownIds[st.id]; }));
   if (!list.length) return [];
