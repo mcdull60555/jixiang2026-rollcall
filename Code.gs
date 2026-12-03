@@ -2470,8 +2470,8 @@ function lineBubble_(o, th, sections, part) {
   var bubble = {
     type: 'bubble', size: 'mega',
     header: { type: 'box', layout: 'vertical', backgroundColor: th.bg, paddingAll: '14px', contents: [
-      { type: 'text', text: o.title + (part.total > 1 ? '（' + part.n + '/' + part.total + '）' : ''), size: 'lg', weight: 'bold', color: th.fg, wrap: true }
-    ].concat(o.sub ? [{ type: 'text', text: o.sub, size: 'sm', color: th.sub, wrap: true, margin: 'xs' }] : []) },
+      { type: 'text', text: o.title + (part.total > 1 ? '（' + part.n + '/' + part.total + '）' : ''), size: 'md', weight: 'bold', color: th.fg, wrap: true }
+    ].concat(o.sub ? [{ type: 'text', text: o.sub, size: 'md', color: th.sub, wrap: true, margin: 'xs' }] : []) },
     body: { type: 'box', layout: 'vertical', paddingAll: '10px', contents: body }
   };
   var url = o.button === false ? '' : lineAppUrl_();
