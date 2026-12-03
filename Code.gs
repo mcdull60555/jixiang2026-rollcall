@@ -2404,7 +2404,7 @@ var LINE_THEMES_ = {
   teal:  { bg: '#E1F5EE', fg: '#085041', sub: '#0F6E56' },   // 接送：青
   gray:  { bg: '#F1EFE8', fg: '#444441', sub: '#5F5E5A' }    // 說明：灰
 };
-var LINE_ROW_COLORS_ = { pin: '#854F0B', red: '#A32D2D', green: '#3B6D11', label: '#111111', gray: '#888780' };
+var LINE_ROW_COLORS_ = { pin: '#854F0B', red: '#A32D2D', green: '#3B6D11', label: '#111111', gray: '#888780', selfDrop: '#d97706', selfWalk: '#7c3aed' };   // selfDrop／selfWalk＝點名單上自送（琥珀）／自走（紫）的顏色
 
 function lineCard_(o) { o.card = true; return o; }
 function lineAppUrl_() { return String(lineProps_().getProperty('APP_URL') || LINE_APP_URL_DEFAULT).trim(); }
@@ -2439,7 +2439,7 @@ function lineRowFlex_(r) {
   if (r.r !== undefined) return { type: 'box', layout: 'horizontal', spacing: 'md', contents: [
     { type: 'text', text: String(r.t), size: 'md', color: '#333333', flex: 1, wrap: true },
     { type: 'text', text: String(r.r), size: 'md', weight: 'bold', color: LINE_ROW_COLORS_[r.c] || '#333333', flex: 0, align: 'end' }] };
-  var t = { type: 'text', text: String(r.t || ' '), size: 'md', color: LINE_ROW_COLORS_[r.c] || '#555555', wrap: true };
+  var t = { type: 'text', text: String(r.t || ' '), size: r.c === 'label' ? 'md' : 'lg', color: LINE_ROW_COLORS_[r.c] || '#555555', wrap: true };
   if (r.c === 'label') { t.weight = 'bold'; t.margin = 'sm'; }
   return t;
 }
@@ -2472,7 +2472,7 @@ function lineBubble_(o, th, sections, part) {
     header: { type: 'box', layout: 'vertical', backgroundColor: th.bg, paddingAll: '14px', contents: [
       { type: 'text', text: o.title + (part.total > 1 ? '（' + part.n + '/' + part.total + '）' : ''), size: 'lg', weight: 'bold', color: th.fg, wrap: true }
     ].concat(o.sub ? [{ type: 'text', text: o.sub, size: 'sm', color: th.sub, wrap: true, margin: 'xs' }] : []) },
-    body: { type: 'box', layout: 'vertical', paddingAll: '14px', contents: body }
+    body: { type: 'box', layout: 'vertical', paddingAll: '10px', contents: body }
   };
   var url = o.button === false ? '' : lineAppUrl_();
   if (url && /^https:\/\//.test(url) && part.last) {
@@ -2550,7 +2550,7 @@ function lineSelfRows_(sc, slot, shownIds) {
   var list = sortStudents(sc.selfAll.filter(function (st) { return (!slot || st.slot === slot) && !shownIds[st.id]; }));
   if (!list.length) return [];
   return [{ t: '🚶 自走／自送（不計入人數）', c: 'label' }].concat(list.map(function (st) {
-    return { t: lineWho_(st) + ' ' + st.tag + (st.marked ? ' ✅' : ' 未點名'), c: st.marked ? 'gray' : 'pin' };
+    return { t: lineWho_(st) + ' ' + st.tag + (st.marked ? ' ✅' : ' 未點名'), c: st.tag === '自送' ? 'selfDrop' : 'selfWalk' };
   }));
 }
 
@@ -2566,7 +2566,7 @@ function buildReminderCard_(r, data) {
       schools++; total += list.length + walk.length;
       var shown = {}; walk.forEach(function (st) { shown[st.id] = 1; });
       sections.push({ head: '🏫 ' + sc.name, right: (list.length + walk.length) + ' 人',
-        rows: list.map(lineWho_).concat(walk.map(function (st) { return { t: '📌 ' + lineWho_(st) + ' 固定' + st.tag, c: 'pin' }; }), lineSelfRows_(sc, r.slot, shown)) });
+        rows: list.map(lineWho_).concat(walk.map(function (st) { return { t: '📌 ' + lineWho_(st) + ' 固定' + st.tag, c: st.tag === '自送' ? 'selfDrop' : 'selfWalk' }; }), lineSelfRows_(sc, r.slot, shown)) });
     });
   if (!total) return null;
   var hm = ('0' + r.hour).slice(-2) + ':' + ('0' + r.minute).slice(-2);
@@ -2755,7 +2755,7 @@ function lineCmdUnmarked_(slot, date) {
       if (!cnt && !leave.length && !selfRows.length) return;
       if (cnt) { n++; total += cnt; }
       var rows = [];
-      var pinRow = function (st) { return { t: '📌 ' + lineWho_(st) + ' 固定' + st.tag, c: 'pin' }; };
+      var pinRow = function (st) { return { t: '📌 ' + lineWho_(st) + ' 固定' + st.tag, c: st.tag === '自送' ? 'selfDrop' : 'selfWalk' }; };
       if (noon.length || walkN.length) { if (!slot) rows.push({ t: '☀️ 中午接', c: 'label' }); rows = rows.concat(noon.map(lineWho_), walkN.map(pinRow)); }
       if (pm.length || walkP.length) {
         if (!slot) rows.push({ t: '🌆 下午接', c: 'label' });
