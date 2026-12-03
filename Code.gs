@@ -2434,12 +2434,12 @@ function lineRowText_(r) {
 function lineRowFlex_(r) {
   if (typeof r === 'string') r = { t: r };
   if (r.k) return { type: 'box', layout: 'horizontal', spacing: 'md', contents: [
-    { type: 'text', text: r.k, size: 'sm', weight: 'bold', color: '#111111', flex: 4, wrap: true },
-    { type: 'text', text: String(r.v), size: 'sm', color: '#666666', flex: 7, wrap: true }] };
+    { type: 'text', text: r.k, size: 'md', weight: 'bold', color: '#111111', flex: 4, wrap: true },
+    { type: 'text', text: String(r.v), size: 'md', color: '#666666', flex: 7, wrap: true }] };
   if (r.r !== undefined) return { type: 'box', layout: 'horizontal', spacing: 'md', contents: [
-    { type: 'text', text: String(r.t), size: 'sm', color: '#333333', flex: 1, wrap: true },
-    { type: 'text', text: String(r.r), size: 'sm', weight: 'bold', color: LINE_ROW_COLORS_[r.c] || '#333333', flex: 0, align: 'end' }] };
-  var t = { type: 'text', text: String(r.t || ' '), size: 'sm', color: LINE_ROW_COLORS_[r.c] || '#555555', wrap: true };
+    { type: 'text', text: String(r.t), size: 'md', color: '#333333', flex: 1, wrap: true },
+    { type: 'text', text: String(r.r), size: 'md', weight: 'bold', color: LINE_ROW_COLORS_[r.c] || '#333333', flex: 0, align: 'end' }] };
+  var t = { type: 'text', text: String(r.t || ' '), size: 'md', color: LINE_ROW_COLORS_[r.c] || '#555555', wrap: true };
   if (r.c === 'label') { t.weight = 'bold'; t.margin = 'sm'; }
   return t;
 }
@@ -2447,8 +2447,8 @@ function lineRowFlex_(r) {
 function lineSectionFlex_(s) {
   var c = [];
   if (s.head) c.push({ type: 'box', layout: 'horizontal', spacing: 'md', contents: [
-    { type: 'text', text: s.head, size: 'md', weight: 'bold', color: '#111111', flex: 1, wrap: true },
-    { type: 'text', text: String(s.right || ' '), size: 'sm', weight: 'bold', color: LINE_ROW_COLORS_[s.rc] || '#A32D2D', flex: 0, align: 'end', gravity: 'center' }] });
+    { type: 'text', text: s.head, size: 'lg', weight: 'bold', color: '#111111', flex: 1, wrap: true },
+    { type: 'text', text: String(s.right || ' '), size: 'md', weight: 'bold', color: LINE_ROW_COLORS_[s.rc] || '#A32D2D', flex: 0, align: 'end', gravity: 'center' }] });
   if ((s.rows || []).length) c.push({ type: 'box', layout: 'vertical', spacing: 'xs', margin: s.head ? 'sm' : 'none',
     paddingStart: s.head ? '8px' : '0px', contents: s.rows.map(lineRowFlex_) });
   return { type: 'box', layout: 'vertical', contents: c };
@@ -2464,14 +2464,14 @@ function lineBubble_(o, th, sections, part) {
     body.push(f);
   });
   if (o.note && part.last) {
-    body.push({ type: 'text', text: o.note, size: 'xs', color: '#888888', wrap: true, margin: 'lg' });
+    body.push({ type: 'text', text: o.note, size: 'sm', color: '#888888', wrap: true, margin: 'lg' });
   }
   if (!body.length) body.push({ type: 'text', text: ' ', size: 'sm' });
   var bubble = {
-    type: 'bubble', size: 'mega',
+    type: 'bubble', size: 'giga',
     header: { type: 'box', layout: 'vertical', backgroundColor: th.bg, paddingAll: '14px', contents: [
-      { type: 'text', text: o.title + (part.total > 1 ? '（' + part.n + '/' + part.total + '）' : ''), size: 'md', weight: 'bold', color: th.fg, wrap: true }
-    ].concat(o.sub ? [{ type: 'text', text: o.sub, size: 'xs', color: th.sub, wrap: true, margin: 'xs' }] : []) },
+      { type: 'text', text: o.title + (part.total > 1 ? '（' + part.n + '/' + part.total + '）' : ''), size: 'lg', weight: 'bold', color: th.fg, wrap: true }
+    ].concat(o.sub ? [{ type: 'text', text: o.sub, size: 'sm', color: th.sub, wrap: true, margin: 'xs' }] : []) },
     body: { type: 'box', layout: 'vertical', paddingAll: '14px', contents: body }
   };
   var url = o.button === false ? '' : lineAppUrl_();
