@@ -2749,7 +2749,7 @@ async function loadStudents(silent) {
     <tr>
       <td class="sel"><input type="checkbox" class="sel-box sel-st" value="${esc(st.id)}"${STATE.selStudents.has(st.id) ? ' checked' : ''} aria-label="選取 ${esc(st.name)}"></td>
       <td class="c-grade"><b>${esc(st.grade) || '-'}</b></td>
-      <td class="c-name">${esc(st.name)}</td>
+      <td class="c-name">${esc(st.name)}${st.startDate && st.startDate > STATE.today ? ` <span class="mk-tag">⏳ ${esc(st.startDate.slice(5).replace('-', '/'))} 開始</span>` : ''}</td>
       <td class="c-contacts">${contactsHtml(st.contacts)}</td>
       <td class="c-days" data-label="每週接送">${weekChipsHtml(st)}</td>
       <td class="note-cell c-note${st.note ? '' : ' is-empty'}" data-label="備註">${st.note ? esc(st.note) : '-'}</td>
@@ -2984,6 +2984,9 @@ function openStudentModal(studentId) {
         <input id="m-pkd-reason" maxlength="30" placeholder="原因（選填）" aria-label="原因" style="min-width:120px">
         <button type="button" class="btn btn-secondary btn-sm" onclick="addPickupDate(this)">新增例外</button>
       </div></div>` : ''}
+    <div class="field"><label for="m-st-start">開始接送日（選填）</label>
+      <p class="hint" style="margin:2px 0 4px">之後才開始接的學生請填日期，在那天之前不會出現在點名、補點名和 LINE 提醒。留空＝新增當天起。</p>
+      <input type="date" id="m-st-start" value="${isEdit ? esc(student.startDate || '') : ''}"></div>
     <div class="field"><label for="m-st-note">備註（老師點名時會看到）</label>
       <textarea id="m-st-note" rows="2" placeholder="例如：週三下午由阿嬤接、對花生過敏">${isEdit ? esc(student.note) : ''}</textarea></div>
   `, async () => {
@@ -3009,7 +3012,7 @@ function openStudentModal(studentId) {
     });
     if (missing.length) { toast('請填寫：' + missing.join('、'), true); return false; }
     const payload = Object.assign({
-      name, grade, contacts: cs, note: $('m-st-note').value.trim(),
+      name, grade, contacts: cs, note: $('m-st-note').value.trim(), startDate: $('m-st-start').value,
       pickupOverride: collectPickupOverride(modal, grade)
     }, collectWeek([...modal.querySelectorAll('.m-wk:checked')].map(el => ({ day: Number(el.dataset.day), mode: el.value }))));
     const r = isEdit

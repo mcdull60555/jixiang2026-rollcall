@@ -19,7 +19,7 @@ var MAKEUP_DAYS = 7;          // 老師可以補點名的天數：昨天往前�
 var RETENTION_DAYS = 40;      // 點名紀錄保留天數：超過 40 天的舊資料於每天凌晨 3 點自動清除
 var SESSION_HOURS = 12;       // 登入 token 最長有效時數 (前端另外有閒置 60 分鐘自動登出)
 var TZ = 'Asia/Taipei';
-var SCHEMA_VERSION = 'schema_v12';
+var SCHEMA_VERSION = 'schema_v13';
 var DEFAULT_CONTACT_TYPES = ['爸爸', '媽媽', '住家'];
 var VALID_STATUS = ['present', 'selfDrop', 'selfWalk', 'leave', 'fixedOff', ''];
 
@@ -58,7 +58,7 @@ var HEADERS = {
   Schools: ['id', 'name', 'createdAt', 'active'],
   // fixedOffDays 固定不進班 / selfDropDays 固定自送 / selfWalkDays 固定自走：星期一到五（1–5），同一天只會出現在其中一個
   // pickupOverride 學生每週接送時段調整（例如社團）：格式 "1:pm|3:noon"＝週一改下午接、週三改中午接；沒有填就依年級規則
-  Students: ['id', 'schoolId', 'name', 'grade', 'contacts', 'fixedOffDays', 'active', 'createdAt', 'note', 'selfDropDays', 'selfWalkDays', 'pickupOverride'],
+  Students: ['id', 'schoolId', 'name', 'grade', 'contacts', 'fixedOffDays', 'active', 'createdAt', 'note', 'selfDropDays', 'selfWalkDays', 'pickupOverride', 'startDate'],
   // auto=true：這筆狀態是系統預設值（預約請假 / 固定不進班），老師沒有改過
   Attendance: ['id', 'date', 'schoolId', 'studentId', 'status', 'selfDrop', 'selfWalk', 'teacherId', 'teacherName', 'submittedAt', 'wasFixedOff', 'auto'],
   Sessions: ['token', 'userId', 'role', 'name', 'username', 'createdAt', 'expiresAt'],
@@ -199,9 +199,9 @@ function createdDateOf_(st) {
   if (isNaN(t.getTime())) return '';
   return Utilities.formatDate(t, TZ, 'yyyy-MM-dd');
 }
-// 這位學生在 date 那天是否已經在名單內：新增日之後才算；舊日期不補列之後才新增的學生
+// 這位學生在 date 那天是否已經在名單內：有填「開始接送日」就從那天起算，沒填則從新增日起算；舊日期不補列之後才新增的學生
 function studentExistsOn_(st, date) {
-  var c = createdDateOf_(st);
+  var c = isDateStr_(st && st.startDate) ? String(st.startDate) : createdDateOf_(st);
   return !c || c <= String(date);
 }
 
@@ -696,7 +696,7 @@ function todayCounts_() {
   var pk = pickupCtx_();
   var out = {};
   sheetToObjects(SHEET_STUDENTS).forEach(function (st) {
-    if (!isActive_(st.active)) return;
+    if (!isActive_(st.active) || !studentExistsOn_(st, today)) return;
     var c = out[st.schoolId] = out[st.schoolId] || { need: 0, unmarked: 0, noon: 0, pm: 0, noonUn: 0, pmUn: 0, noneUn: 0, noneNoonUn: 0, nonePmUn: 0 };
     var s = ctx.status(st.id, today);
     if (s === 'fixedOff' || s === 'leave') return;
@@ -718,7 +718,7 @@ function actionGetMarquee(body) {
   var pk = pickupCtx_(), wd = ctx.wdOf(today), map = {};
   activeSchools_().forEach(function (sc) { map[sc.id] = { id: sc.id, name: sc.name, noon: [], pm: [] }; });
   sortStudents(sheetToObjects(SHEET_STUDENTS)).forEach(function (st) {
-    if (!isActive_(st.active) || !map[st.schoolId]) return;
+    if (!isActive_(st.active) || !map[st.schoolId] || !studentExistsOn_(st, today)) return;
     var s = ctx.status(st.id, today);
     if (s === 'fixedOff' || s === 'leave') return;
     var item = { id: st.id, name: st.name, grade: String(st.grade || ''), marked: !!s };
@@ -875,6 +875,7 @@ function studentOut_(x) {
   return {
     id: x.id, name: x.name, grade: String(x.grade), gradeNum: gradeNum_(x.grade),
     contacts: parseContacts(x), fixedOffDays: m.off, selfDropDays: m.drop, selfWalkDays: m.walk, note: String(x.note || ''),
+    startDate: String(x.startDate || ''),   // 開始接送日（空白＝新增當天起）
     pickupOverride: parsePickupOverride_(x.pickupOverride)   // 每週接送時段調整：{ 星期: 'noon'|'pm' }，沒有的星期依年級規則
   };
 }
@@ -923,7 +924,8 @@ function studentRow_(schoolId, st) {
     fixedOffDays: m.off.join('|'), selfDropDays: m.drop.join('|'), selfWalkDays: m.walk.join('|'),
     pickupOverride: formatPickupOverride_(normalizePickupOverride_(st.pickupOverride, st.grade, pickupRulesOfSchool_(schoolId))),
     active: true, createdAt: new Date().toISOString(),
-    note: String(st.note || '').trim()
+    note: String(st.note || '').trim(),
+    startDate: isDateStr_(st.startDate) ? String(st.startDate) : ''
   };
 }
 
@@ -993,6 +995,7 @@ function actionEditStudent(body) {
         u.pickupOverride = formatPickupOverride_(normalizePickupOverride_(u.pickupOverride, grade, pickupRulesOfSchool_(u.schoolId)));
       }
       if (body.note !== undefined) u.note = String(body.note || '').trim();
+      if (body.startDate !== undefined) u.startDate = isDateStr_(body.startDate) ? String(body.startDate) : '';
       updateObjectByRow(SHEET_STUDENTS, u._row, u);
       return { ok: true };
     }
@@ -1769,7 +1772,7 @@ function actionGetMakeupRollCall(body) {
   sheetToObjects(SHEET_ATTENDANCE).forEach(function (a) { if (a.schoolId === body.schoolId && String(a.date) === date) recs[a.studentId] = a; });
   var out = [];
   activeStudentsOf_(body.schoolId).forEach(function (st) {
-    if (!studentExistsOn_(st, date) && !recs[st.id]) return;
+    if (!studentExistsOn_(st, date) && !ctx.teacherSet(recs[st.id])) return;
     var status = ctx.status(st.id, date);
     if (status === 'fixedOff' || (!status && ctx.isFixed(st.id, date))) return;   // 固定不進班：不用點
     var so = studentOut_(st), a = recs[st.id], mine = !!ctx.teacherSet(a);
@@ -1805,7 +1808,7 @@ function actionGetRollCall(body) {
 
   var ctx = statusCtx_();
   var pk = pickupCtx_();
-  var out = activeStudentsOf_(schoolId).map(function (st) {
+  var out = activeStudentsOf_(schoolId).filter(function (st) { return studentExistsOn_(st, date) || ctx.teacherSet(attMap[st.id]); }).map(function (st) {
     var so = studentOut_(st);
     var isFixedOff = ctx.isFixed(st.id, date);   // 臨時進班的日子不算固定不進班
     var exb = ctx.extraOn(st.id, date);
@@ -1867,6 +1870,7 @@ function actionSubmitAttendance(body) {
     // 允許先送出部分名單（有的學生中午接、有的下午接），未點名的之後可再補
     var ctx = statusCtx_();
     var valid = {}, fixedToday = {};
+    students = students.filter(function (st) { return studentExistsOn_(st, date) || ctx.teacherSet(ctx.rec[date + '|' + st.id]); });   // 還沒到開始接送日的不寫紀錄
     students.forEach(function (st) {
       valid[st.id] = true;
       if (ctx.isFixed(st.id, date)) fixedToday[st.id] = true;   // 臨時進班的日子不算固定不進班
@@ -1993,7 +1997,7 @@ function overviewData_(schoolFilter, cutoff) {
   var totals = {}, activeStudents = [];
   sheetToObjects(SHEET_STUDENTS).forEach(function (st) {
     if (!isActive_(st.active)) return;
-    totals[st.schoolId] = (totals[st.schoolId] || 0) + 1;
+    if (studentExistsOn_(st, today)) totals[st.schoolId] = (totals[st.schoolId] || 0) + 1;
     activeStudents.push(st);
   });
   // 某天某校的「總人數」：過去的日子不算之後才新增的學生（今天一律用目前人數）
@@ -2039,7 +2043,7 @@ function overviewData_(schoolFilter, cutoff) {
   // 今天：依學生目前的設定與預約重新計算
   var schoolStudents = {};
   sheetToObjects(SHEET_STUDENTS).forEach(function (st) {
-    if (isActive_(st.active)) (schoolStudents[st.schoolId] = schoolStudents[st.schoolId] || []).push(st);
+    if (isActive_(st.active) && studentExistsOn_(st, today)) (schoolStudents[st.schoolId] = schoolStudents[st.schoolId] || []).push(st);
   });
   activeIds.forEach(function (sid) {
     if (schoolFilter && schoolFilter !== sid) return;
@@ -2177,8 +2181,8 @@ function actionGetSchoolDayDetail(body) {
   var isToday = date === today_();
   var ctx = statusCtx_();
   var out = activeStudentsOf_(body.schoolId).filter(function (st) {
-    // 過去的日子不列出「之後才新增」的學生（當天已有點名紀錄的一律保留）
-    return isToday || attMap[st.id] || studentExistsOn_(st, date);
+    // 不列出當天還沒開始接送（或之後才新增）的學生；老師親自點過的一律保留
+    return ctx.teacherSet(attMap[st.id]) || studentExistsOn_(st, date);
   }).map(function (st) {
     var a = attMap[st.id];
     var so = studentOut_(st);
@@ -2519,6 +2523,7 @@ function unmarkedBySlot_(date) {
   sheetToObjects(SHEET_STUDENTS).forEach(function (st) {
     if (!isActive_(st.active) || !schools[st.schoolId]) return;
     var stt = ctx.status(st.id, today);
+    if (!studentExistsOn_(st, today) && !ctx.teacherSet(ctx.rec[today + '|' + st.id])) return;
     var lb = ctx.lateOn(st.id, today);
     if (lb && stt !== 'leave') st = Object.assign({}, st, { lateNote: lateLabel_(lb) });   // 晚進班的學生照樣列在未點名，名字後面加註記
     if (stt === 'leave') {   // 請假的另外記下來，只給查詢指令顯示（不算未點名）
@@ -2812,7 +2817,7 @@ function lineCmdLeaveToday_() {
   if (!d.ctx.isOpen(d.today)) return lineClosedText_(d);
   var items = [];
   d.students.forEach(function (st) {
-    if (d.ctx.status(st.id, d.today) !== 'leave') return;
+    if (!studentExistsOn_(st, d.today) || d.ctx.status(st.id, d.today) !== 'leave') return;
     items.push(Object.assign({}, st, { b: d.ctx.bookingOn(st.id, d.today) }));
   });
   if (!items.length) return '🔴 ' + lineDateLabel_(d.today) + ' 今天沒有人請假';
@@ -2827,7 +2832,7 @@ function lineCmdAttendToday_() {
   if (!d.ctx.isOpen(d.today)) return lineClosedText_(d);
   var items = [];
   d.students.forEach(function (st) {
-    var b = d.ctx.extraOn(st.id, d.today);
+    var b = studentExistsOn_(st, d.today) && d.ctx.extraOn(st.id, d.today);
     if (b) items.push(Object.assign({}, st, { b: b }));
   });
   if (!items.length) return '🟢 ' + lineDateLabel_(d.today) + ' 今天沒有臨時進班';
@@ -2869,6 +2874,7 @@ function lineCmdPickup_(date) {
   var blank = function () { return { noon: 0, pm: 0, walkNoon: 0, walkPm: 0, dropNoon: 0, dropPm: 0, leave: 0 }; };
   var tot = blank();
   d.students.forEach(function (st) {
+    if (!studentExistsOn_(st, day)) return;
     var c = by[st.schoolId] = by[st.schoolId] || blank();
     var s = d.ctx.status(st.id, day);
     if (!s && d.ctx.isFixed(st.id, day)) s = 'fixedOff';   // 其他日子沒有紀錄時，固定不進班也要排除
@@ -2910,6 +2916,7 @@ function lineCmdNextDay_() {
   if (!d.ctx.isOpen(day)) return '近期沒有上課日';
   var items = [];
   d.students.forEach(function (st) {
+    if (!studentExistsOn_(st, day)) return;
     var lv = d.ctx.bookingOn(st.id, day), ex = d.ctx.extraOn(st.id, day);
     if (lv) items.push(Object.assign({}, st, { b: lv, kind: 'leave' }));
     if (ex) items.push(Object.assign({}, st, { b: ex, kind: 'attend' }));
@@ -2927,7 +2934,7 @@ function lineCmdNextDay_() {
 
 // 查一間學校：今天每位學生的狀態與接送方式，依狀態分組
 function lineCmdSchool_(d, sid) {
-  var list = sortStudents(d.students.filter(function (st) { return st.schoolId === sid; }));
+  var list = sortStudents(d.students.filter(function (st) { return st.schoolId === sid && studentExistsOn_(st, d.today); }));
   var head = '🏫 ' + d.schools[sid];
   if (!list.length) return head + '　' + lineDateLabel_(d.today) + '\n目前沒有學生';
   if (!d.ctx.isOpen(d.today)) return head + '　' + lineDateLabel_(d.today) + '\n今天不是上課日（例假日／國定假日），共 ' + list.length + ' 位學生';
@@ -2965,7 +2972,8 @@ function lineCmdStudent_(name) {
   var open = d.ctx.isOpen(d.today), wd = d.ctx.wdOf(d.today);
   var sections = hit.map(function (st) {
     var rows = [];
-    if (!open) rows.push('今天：不是上課日');
+    if (!studentExistsOn_(st, d.today)) rows.push('⏳ ' + lineDateLabel_(String(st.startDate)) + ' 起開始接送');
+    else if (!open) rows.push('今天：不是上課日');
     else {
       var s = d.ctx.status(st.id, d.today), p = pickupSlotFor_(st, d.today, d.ctx, d.pk), how;
       if (s === 'fixedOff') how = '';
