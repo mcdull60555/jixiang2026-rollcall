@@ -235,6 +235,7 @@
   .mk-item .mk-date{font-weight:800;}
   .mk-item .mk-school{flex:1 1 auto;font-weight:700;color:var(--ink,#1e293b);}
   .mk-row td{vertical-align:middle;}
+  .mk-cancel{display:block;margin-top:6px;background:none;border:none;padding:4px 0;color:#be123c;font-weight:700;font-size:13px;cursor:pointer;text-decoration:underline;}
   .mk-lock{font-size:13px;color:var(--muted);}
   .mk-done{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;}
   .rc-mk-n{display:inline-block;min-width:18px;margin-left:6px;padding:0 6px;border-radius:99px;background:#e11d48;color:#fff;font-size:12px;font-weight:800;line-height:18px;text-align:center;}
@@ -1109,7 +1110,7 @@ function errMsg(code) {
     USERNAME_TAKEN: '此帳號已被使用', WRONG_OLD_PASSWORD: '原密碼不正確', PASSWORD_REQUIRED: '請輸入新密碼',
     NAME_REQUIRED: '請輸入名稱', NAME_TOO_LONG: '名稱太長（最多 12 字）', SCHOOL_EXISTS: '已有同名學校',
     STUDENT_NOT_FOUND: '找不到該學生', TEACHER_NOT_FOUND: '找不到該老師', UNKNOWN_ACTION: '後端版本過舊，請重新部署 Code.gs',
-    BUSY: '目前多人同時操作中，請稍後再試一次', DATE_REQUIRED: '請選擇日期', DATE_PAST: '不能設定已經過去的日期', NOT_WEEKEND: '補班補課只能設定在星期六或星期日', NOT_WEEKDAY: '星期六、日本來就放假，不需要設定國定假日', DAY_NOT_FOUND: '這天沒有特別設定（可能已被取消）', DAY_EXISTS: '新的日期已經有設定了，請先取消那天的設定或改選其他日期', INVALID_DAYS: '有日期設定不正確，請檢查後再送出', DAY_CLOSED: '今天不能點名', BOOKING_PAST: '老師只能登記今天（含）以後的預約請假，結束日期不能早於今天', BOOKING_STARTED: '這筆預約已經結束（或要更改開始日期），請聯絡管理員處理', BOOKING_OVERLAP: '這位學生在這段期間已經有預約請假', BOOKING_NO_DAYS: '這段期間沒有上課日（都是例假日、國定假日或學生固定不進班的日子）', BOOKING_RANGE: '結束日期不能早於開始日期', BOOKING_TOO_OLD: '只能補登 40 天內的預約請假', BOOKING_TOO_LONG: '一次最多登記 120 天', BOOKING_NOT_FOUND: '找不到這筆預約（可能已被取消）', EXTRA_NOT_FIXED: '這位學生沒有設定固定不進班，不需要登記臨時進班', EXTRA_OVERLAP: '這位學生在這段期間已經有臨時進班登記', LATE_OVERLAP: '這位學生在這段期間已經有晚進班提醒', LATE_NO_DAYS: '這段期間沒有上課日（都是例假日、國定假日或學生固定不進班的日子）', EXTRA_NO_DAYS: '這段期間沒有這位學生固定不進班的上課日，不需要登記', BATCH_EMPTY: '請至少填寫一列', BATCH_NOTHING: '請至少勾選一個要修改的項目', BATCH_TOO_MANY: '一次最多登記 100 列', SCHOOL_NOT_FOUND: '找不到這間學校（可能已被刪除）', GRADE_REQUIRED: '請填寫年級班級', CONTACT_REQUIRED: '請至少填寫一組聯絡人與聯絡電話', INVALID_ROWS: '有學生資料不完整（姓名、年級班級、聯絡人與聯絡電話為必填）', USERNAME_REQUIRED: '請填寫登入帳號', CONFLICT: '這間學校的點名剛被其他老師更新', INCOMPLETE: '還有學生尚未點名', MAKEUP_RANGE: '只能補最近幾天（昨天以前、不含今天）的點名，這天已超過範圍'
+    BUSY: '目前多人同時操作中，請稍後再試一次', DATE_REQUIRED: '請選擇日期', DATE_PAST: '不能設定已經過去的日期', NOT_WEEKEND: '補班補課只能設定在星期六或星期日', NOT_WEEKDAY: '星期六、日本來就放假，不需要設定國定假日', DAY_NOT_FOUND: '這天沒有特別設定（可能已被取消）', DAY_EXISTS: '新的日期已經有設定了，請先取消那天的設定或改選其他日期', INVALID_DAYS: '有日期設定不正確，請檢查後再送出', DAY_CLOSED: '今天不能點名', BOOKING_PAST: '老師只能登記今天（含）以後的預約請假，結束日期不能早於今天', BOOKING_STARTED: '這筆預約已經結束（或要更改開始日期），請聯絡管理員處理', BOOKING_OVERLAP: '這位學生在這段期間已經有預約請假', BOOKING_NO_DAYS: '這段期間沒有上課日（都是例假日、國定假日或學生固定不進班的日子）', BOOKING_RANGE: '結束日期不能早於開始日期', BOOKING_TOO_OLD: '只能補登 40 天內的預約請假', BOOKING_TOO_LONG: '一次最多登記 120 天', BOOKING_NOT_FOUND: '找不到這筆預約（可能已被取消）', EXTRA_NOT_FIXED: '這位學生沒有設定固定不進班，不需要登記臨時進班', EXTRA_OVERLAP: '這位學生在這段期間已經有臨時進班登記', LATE_OVERLAP: '這位學生在這段期間已經有晚進班提醒', LATE_NO_DAYS: '這段期間沒有上課日（都是例假日、國定假日或學生固定不進班的日子）', EXTRA_NO_DAYS: '這段期間沒有這位學生固定不進班的上課日，不需要登記', BATCH_EMPTY: '請至少填寫一列', BATCH_NOTHING: '請至少勾選一個要修改的項目', BATCH_TOO_MANY: '一次最多登記 100 列', SCHOOL_NOT_FOUND: '找不到這間學校（可能已被刪除）', GRADE_REQUIRED: '請填寫年級班級', CONTACT_REQUIRED: '請至少填寫一組聯絡人與聯絡電話', INVALID_ROWS: '有學生資料不完整（姓名、年級班級、聯絡人與聯絡電話為必填）', USERNAME_REQUIRED: '請填寫登入帳號', CONFLICT: '這間學校的點名剛被其他老師更新', INCOMPLETE: '還有學生尚未點名', MAKEUP_RANGE: '只能補最近幾天（昨天以前、不含今天）的點名，這天已超過範圍', MARK_NOT_FOUND: '找不到這筆點名（可能已被取消）', MARK_NOT_MAKEUP: '當天點的名不能在這裡取消，請聯絡管理員'
   };
   return map[code] || ('發生錯誤（' + code + '）');
 }
@@ -3428,7 +3429,7 @@ document.addEventListener('click', e => {
   b.classList.toggle('open', open);
 });
 // collapse=true 為老師端：聯絡資訊收起、不顯示連續請假註記（連續請假只給管理端看）
-function statusTableHtml(students, collapse) {
+function statusTableHtml(students, collapse, cancelable) {
   const showStreak = !collapse;
   const sorted = sortedByStatus(students);
   let html = '', cur = null;
@@ -3439,7 +3440,7 @@ function statusTableHtml(students, collapse) {
       html += `<tr class="grp ${statusClass(k)}"><td colspan="3">${statusLabel(k)}・${sorted.filter(x => (x.status || '') === k).length} 人</td></tr>`;
     }
     html += `<tr${showStreak && k === 'leave' && st.leaveStreak >= LEAVE_STREAK_ALERT ? ' class="streak-row"' : ''}><td><b>${esc(st.grade) || '-'}</b></td><td>${personCellHtml(st, false, true, collapse)}${pickupTagHtml(st, false)}</td><td>${statusPillHtml(k, st.wasFixedOff || st.isFixedOff)}${st.extra ? bookingTagHtml(st.extra, false, 'attend') : ''}${k === 'leave' && st.booking ? bookingTagHtml(st.booking) : ''}${showStreak ? streakTagHtml(st) : ''}` +
-      (st.markedBy ? `<div class="marked-by">${st.makeup ? '<span class="mk-tag">補點名</span>' : ''}${esc(st.markedBy)} ${esc(st.makeup ? fmtTime(st.markedAt) : fmtClock(st.markedAt))}</div>` : '') + noteHtml(st) + '</td></tr>';
+      (st.markedBy ? `<div class="marked-by">${st.makeup ? '<span class="mk-tag">補點名</span>' : ''}${esc(st.markedBy)} ${esc(st.makeup ? fmtTime(st.markedAt) : fmtClock(st.markedAt))}</div>` : '') + (cancelable && st.markedBy ? `<button type="button" class="mk-cancel" data-sid="${esc(st.id)}" data-name="${esc(st.name)}">↩ 取消這筆點名</button>` : '') + noteHtml(st) + '</td></tr>';
   });
   return `<div class="table-wrap"><table class="card-table"><thead><tr><th>年級班級</th><th>姓名 / 聯絡人</th><th>狀態 / 備註</th></tr></thead><tbody>
     ${html || '<tr><td colspan="3" class="empty">無資料</td></tr>'}</tbody></table></div>`;
@@ -3448,10 +3449,14 @@ function statusTableHtml(students, collapse) {
 async function openDayDetail(schoolId, date, fromLeaves) {
   const school = STATE.schools.find(s => s.id === schoolId);
   const r = await api('getSchoolDayDetail', { schoolId, date });
-  buildModal(`${school ? school.name : ''}　${date}（${weekdayLabel(date)}）點名明細`,
+  const bg = buildModal(`${school ? school.name : ''}　${date}（${weekdayLabel(date)}）點名明細`,
     (fromLeaves ? `<button type="button" class="btn btn-secondary btn-sm back-link" id="back-to-leaves" onclick="openDayLeaves('${esc(date)}')">← 回到請假名單</button>` : '') +
     `<div class="banner-ok">送出點名：${submittersText(r.submitters)}</div>` +
-    `<div class="rc-summary">${statsHtml(countStatuses(r.students), true)}</div>${statusTableHtml(r.students)}`, null, { hideConfirm: true, wide: true });
+    `<div class="rc-summary">${statsHtml(countStatuses(r.students), true)}</div>${statusTableHtml(r.students, false, date < STATE.today)}`, null, { hideConfirm: true, wide: true });
+  bg.addEventListener('click', e => {
+    const cx = e.target.closest('.mk-cancel');
+    if (cx) cancelMark(schoolId, date, cx.dataset.sid, cx.dataset.name, () => Promise.all([openDayDetail(schoolId, date, fromLeaves), loadOverview(true)]));
+  });
 }
 
 /* ---------------- 老師點名 ---------------- */
@@ -3817,6 +3822,12 @@ async function refreshMakeupBadge() {
     return r;
   } catch (e) { return null; }
 }
+// 取消一筆過去日期的點名（老師補點名畫面、管理端點名明細共用）
+async function cancelMark(schoolId, date, studentId, name, afterFn) {
+  const ok = await confirmBox('取消這筆點名', `確定取消 <b>${esc(name)}</b> 在 <b>${esc(date.slice(5).replace('-', '/'))}</b> 的點名嗎？<br><span style="color:var(--muted);font-size:13px">取消後會回到沒點名的狀態。如果這位學生那天本來就不用接，請管理員設定他的「開始接送日」，才不會再出現在補點名。</span>`, '取消這筆點名', true);
+  if (!ok) return;
+  await doWrite('cancelMark', { schoolId, date, studentId }, afterFn, '已取消這筆點名');
+}
 async function openMakeup() {
   const r = await api('listMakeup', {}, { pill: true, flash: false });
   const n = $('rc-mk-n'); if (n) { n.textContent = r.items.length; n.classList.toggle('hidden', !r.items.length); }
@@ -3840,7 +3851,7 @@ async function openMakeupSchool(schoolId, date) {
       <td><b>${esc(st.grade) || '-'}</b></td>
       <td><div class="p-name">${esc(st.name)}</div>${fixedModeTagHtml(st.fixedMode)}${st.markedBy ? `<div class="marked-by">${st.makeup ? '<span class="mk-tag">補點名</span>' : ''}${esc(st.markedBy)} ${esc(fmtClock(st.markedAt))}</div>` : ''}</td>
       <td>${st.locked ? `<span class="pill st-leave">預約請假</span> <span class="mk-lock">（系統依預約判斷，不能在這裡改）</span>`
-        : `<div class="st-group" role="group" aria-label="${esc(st.name)} 出席狀態">${PICK.map(k => `<button type="button" class="st-btn st-${k}${st.status === k ? ' on' : ''}" data-st="${k}" aria-pressed="${st.status === k}">${STATUS[k].label}</button>`).join('')}</div>`}</td></tr>`;
+        : `<div class="st-group" role="group" aria-label="${esc(st.name)} 出席狀態">${PICK.map(k => `<button type="button" class="st-btn st-${k}${st.status === k ? ' on' : ''}" data-st="${k}" aria-pressed="${st.status === k}">${STATUS[k].label}</button>`).join('')}</div><button type="button" class="mk-cancel${st.makeup ? '' : ' hidden'}">↩ 取消這筆點名</button>`}</td></tr>`;
   const todo = students.filter(st => !st.status), done = students.filter(st => st.status);
   const body = (todo.length ? `<tr class="sec sec-todo"><td colspan="3">未點名（請點選出席狀態）</td></tr>` + todo.map(rowHtml).join('') : '') +
     (done.length ? `<tr class="sec sec-done"><td colspan="3">已點名（如需更改可直接點選）</td></tr>` + done.map(rowHtml).join('') : '');
@@ -3874,6 +3885,13 @@ async function openMakeupSchool(schoolId, date) {
       openMakeup();
       return;
     }
+    const cx = e.target.closest('.mk-cancel');
+    if (cx) {
+      if (saving) { toast('還在儲存中，請稍候再按', true); return; }
+      const row = cx.closest('.mk-row');
+      await cancelMark(schoolId, date, row.dataset.sid, row.querySelector('.p-name').textContent, () => openMakeupSchool(schoolId, date));
+      return;
+    }
     const btn = e.target.closest('.st-btn');
     if (!btn) return;
     const tr = btn.closest('.mk-row'), status = btn.dataset.st, prev = tr.dataset.status || '';
@@ -3888,6 +3906,7 @@ async function openMakeupSchool(schoolId, date) {
     try {
       await api('saveMakeup', { schoolId, date, records: [{ studentId: tr.dataset.sid, status }] }, { pill: false, flash: false });
       saving--;
+      tr.querySelector('.mk-cancel').classList.remove('hidden');
       if (!saving) bar('ok', `✓ 已儲存為補點名（${esc(fmtClock(new Date().toISOString()))}）`);
     } catch (err) {
       saving--;

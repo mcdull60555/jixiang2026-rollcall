@@ -407,7 +407,7 @@ function route(body) {
     editStudent: actionEditStudent, deleteStudent: actionDeleteStudent, deleteStudentsBatch: actionDeleteStudentsBatch,
     listTeachers: actionListTeachers, addTeacher: actionAddTeacher, editTeacher: actionEditTeacher,
     deleteTeacher: actionDeleteTeacher, deleteTeachersBatch: actionDeleteTeachersBatch,
-    listMakeup: actionListMakeup, getMakeupRollCall: actionGetMakeupRollCall, saveMakeup: actionSaveMakeup,
+    listMakeup: actionListMakeup, getMakeupRollCall: actionGetMakeupRollCall, saveMakeup: actionSaveMakeup, cancelMark: actionCancelMark,
     getRollCall: actionGetRollCall, submitAttendance: actionSubmitAttendance, saveMarks: actionSaveMarks, setPresence: actionSetPresence,
     getDayInfo: actionGetDayInfo, listSpecialDays: actionListSpecialDays,
     setSpecialDay: actionSetSpecialDay, deleteSpecialDay: actionDeleteSpecialDay,
@@ -422,7 +422,7 @@ function route(body) {
   // 會寫入試算表的動作：一律在全域鎖內執行（多人同時操作也不會互相覆蓋）
   var WRITES = ['login', 'logout', 'changePwd', 'addContactType', 'addSchool', 'addSchoolsBatch', 'editSchool', 'deleteSchool',
     'addStudent', 'addStudentsBatch', 'editStudent', 'deleteStudent', 'deleteStudentsBatch',
-    'addTeacher', 'editTeacher', 'deleteTeacher', 'deleteTeachersBatch', 'submitAttendance', 'saveMarks', 'saveMakeup', 'setSpecialDay', 'deleteSpecialDay',
+    'addTeacher', 'editTeacher', 'deleteTeacher', 'deleteTeachersBatch', 'submitAttendance', 'saveMarks', 'saveMakeup', 'cancelMark', 'setSpecialDay', 'deleteSpecialDay',
     'setSpecialDaysBatch', 'editSpecialDay', 'saveBooking', 'saveBookingsBatch', 'deleteBooking', 'updateBookingsBatch', 'deleteBookingsBatch',
     'setPickupSlot', 'setAllNoonDay', 'deleteAllNoonDay'];
   var fn = ACTIONS[action];
@@ -1794,6 +1794,34 @@ function actionSaveMakeup(body) {
   return actionSubmitAttendance(Object.assign({}, body, { records: records, autosave: true, makeupDate: String(body.date) }));
 }
 var PICK_STATUS_ = ['present', 'selfDrop', 'selfWalk', 'leave'];
+
+// 取消一筆過去日期的點名（刪掉老師點的紀錄，回到未點名或系統預設值）。今天的點名在點名畫面再點一次同一個狀態即可取消
+// 管理員：可取消任何過去日期；老師：只能取消可補點日期內的「補點名」紀錄
+function actionCancelMark(body) {
+  var s = requireSession(body.token);
+  var date = String(body.date || '');
+  if (!isDateStr_(date) || date >= today_()) return { ok: false, error: 'DATE_REQUIRED' };
+  if (s.role !== 'admin') {
+    var err = checkMakeupDate_(date);
+    if (err) return { ok: false, error: err };
+  }
+  var ctx = statusCtx_();
+  var all = sheetToObjects(SHEET_ATTENDANCE);
+  var sameDay = function (a) { return String(a.date) === date && a.schoolId === body.schoolId; };
+  var rows = all.filter(function (a) { return sameDay(a) && a.studentId === body.studentId && ctx.teacherSet(a); });
+  if (!rows.length) return { ok: false, error: 'MARK_NOT_FOUND' };
+  if (s.role !== 'admin' && rows.some(function (a) { return !isMakeupAt_(date, a.submittedAt); })) return { ok: false, error: 'MARK_NOT_MAKEUP' };
+  var teacherIds = {};
+  rows.forEach(function (a) { teacherIds[a.teacherId] = true; });
+  deleteRows_(SHEET_ATTENDANCE, rows);
+  // 該老師在這天這間學校已經沒有任何親自點的紀錄 → 一併移除他的補點名送出紀錄
+  var left = {};
+  sheetToObjects(SHEET_ATTENDANCE).forEach(function (a) { if (sameDay(a) && ctx.teacherSet(a)) left[a.teacherId] = true; });
+  deleteRows_(SHEET_SUBMISSIONS, sheetToObjects(SHEET_SUBMISSIONS).filter(function (l) {
+    return String(l.date) === date && l.schoolId === body.schoolId && teacherIds[l.teacherId] && !left[l.teacherId] && isMakeupAt_(date, l.submittedAt);
+  }));
+  return { ok: true };
+}
 
 function actionGetRollCall(body) {
   requireSession(body.token);
