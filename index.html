@@ -996,7 +996,7 @@ tr.bk-picked td{background:transparent !important;}
       <h2 id="rollcall-date-title"></h2>
       <div id="rollcall-dayinfo"></div>
       <div id="rollcall-school-row" style="margin:8px 0 6px;">
-        <div class="field-label-text">選擇學校（點一下就進入該校點名）</div>
+        <div class="field-label-text" id="rc-school-label">選擇學校（點一下就進入該校點名）</div>
         <div id="rollcall-school-grid" class="school-grid" role="group" aria-label="選擇學校"></div>
         <select id="rollcall-school-select" class="hidden" aria-hidden="true" tabindex="-1" onchange="loadRollCall()"><option value="">請選擇學校…</option></select>
         <div class="field rc-bk-field" style="margin-top:4px"><button type="button" class="btn btn-secondary hidden" id="rc-bk-btn" onclick="openTeacherBookings()">📅 預約請假</button><button type="button" class="btn btn-secondary hidden" id="rc-ex-btn" onclick="openTeacherBookings('attend')">📌 臨時進班</button><button type="button" class="btn btn-secondary hidden" id="rc-lt-btn" onclick="openTeacherBookings('late')">⏰ 晚進班</button><button type="button" class="btn btn-secondary" id="rc-mk-btn" onclick="openMakeup()">📝 補點名<span class="rc-mk-n hidden" id="rc-mk-n"></span></button></div>
@@ -1515,31 +1515,52 @@ async function enterApp() {
     if (SAVE.queue.size && di.day.open) { try { await flushMarks(); } catch (e) {} }
     // 重新整理後回到原本的學校
     let last = ''; try { last = localStorage.getItem(lastSchoolKey()) || ''; } catch (e) {}
-    if (last && di.day.open && r.schools.some(s => s.id === last)) { $('rollcall-school-select').value = last; await loadRollCall(); }
+    if (last && r.schools.some(s => s.id === last)) { $('rollcall-school-select').value = last; await loadRollCall(); }
     else sendPresence();
   }
 }
 
 /* ---------------- 點名日（例假日 / 補班補課 / 國定假日） ---------------- */
 function dayReasonText(d) { return esc(d.label) + (d.reason ? '（' + esc(d.reason) + '）' : ''); }
-// 老師端：今天不能點名就顯示原因，不顯示點名表
+// 老師端：今天不能點名就顯示原因，不顯示點名表；仍可選學校登記預約請假／臨時進班／晚進班
 function renderTeacherDay() {
   const d = STATE.dayInfo;
+  $('rc-mk-btn').classList.toggle('hidden', !!(d && !d.open));
+  $('rc-school-label').textContent = d && !d.open ? '選擇學校（登記請假、臨時進班、晚進班）' : '選擇學校（點一下就進入該校點名）';
   if (d && !d.open) {
     $('rollcall-dayinfo').innerHTML = `<div class="closed-box" role="status"><div class="closed-icon" aria-hidden="true">📅</div><div>
       <div class="closed-title">今天不能點名</div><div>原因：<b>${dayReasonText(d)}</b></div>
       <div class="hint" style="margin:4px 0 0">${d.type === 'holiday' ? '如果今天仍需要點名，請聯絡管理員取消國定假日設定。' : '如果今天要上課，請聯絡管理員設定為「補班補課」。'}</div></div></div>`;
-    $('rollcall-school-row').classList.add('hidden');
+    $('rollcall-school-row').classList.remove('hidden');
     $('rollcall-banner').innerHTML = '';
-    $('rollcall-container').innerHTML = '';
     $('rollcall-submit-wrap').classList.add('hidden');
     STATE.rcMode = null; STATE.rollcall = null;  setTimeout(renderMarquee, 0);
+    loadClosedSchool();
   } else {
     $('rollcall-dayinfo').innerHTML = d && d.type === 'workday'
       ? `<div class="banner-ok">📅 今天是補班補課日，可以點名${d.reason ? '（' + esc(d.reason) + '）' : ''}</div>` : '';
     $('rollcall-school-row').classList.remove('hidden');
     if (!$('rollcall-school-select').value) $('rollcall-container').innerHTML = '<div class="empty">請先選擇學校</div>';
   }
+}
+
+// 不能點名的日子：選了學校只載入學生名單（給登記用），不顯示點名表
+async function loadClosedSchool() {
+  const schoolId = $('rollcall-school-select').value;
+  const container = $('rollcall-container');
+  const btns = show => ['rc-bk-btn', 'rc-ex-btn', 'rc-lt-btn'].forEach(id => $(id).classList.toggle('hidden', !show));
+  if (!STATE.rollcall || STATE.rollcall.schoolId !== schoolId) { STATE.rollcall = null; btns(false); }
+  if (!schoolId) { container.innerHTML = '<div class="empty">要登記預約請假、臨時進班或晚進班，請先點選學校</div>'; return; }
+  if (!STATE.rollcall) container.innerHTML = '<div class="empty">載入中…</div>';
+  const r = await api('getRollCall', { schoolId }, { pill: false, flash: false });
+  if ($('rollcall-school-select').value !== schoolId) return;
+  if (r.day && r.day.open) { STATE.dayInfo = r.day; renderTeacherDay(); await loadRollCall(); return; }
+  if (r.day) STATE.dayInfo = r.day;
+  STATE.rollcall = { schoolId, students: r.students };
+  STATE.rcMode = null;
+  btns(true);
+  const school = (STATE.schools || []).find(s => s.id === schoolId);
+  container.innerHTML = `<div class="empty">已選擇 <b>${esc(school ? school.name : '')}</b>，請用上方按鈕登記預約請假、臨時進班或晚進班</div>`;
 }
 
 // 管理端：與後端相同的判斷，用來即時顯示所選日期的狀態
@@ -1923,6 +1944,13 @@ async function openBookingForm(bookingId, opts) {
   const list = (opts.list || (STATE[k.store] && STATE[k.store].items) || []);
   const bk = bookingId ? list.find(x => x.id === bookingId) : null;
   const today = STATE.today;
+  // 老師在不能點名的日子新增：日期預設帶下一個平日，不用自己改
+  let defDate = today;
+  if (!isAdmin && STATE.dayInfo && !STATE.dayInfo.open) {
+    const d = new Date(today + 'T12:00:00');
+    do { d.setDate(d.getDate() + 1); } while (d.getDay() === 0 || d.getDay() === 6);
+    defDate = ymd(d);
+  }
   const startedLock = !isAdmin && !!bk && bk.startDate < today;   // 老師修改已開始的預約：開始日期不能動
   let students = [];
   const schoolId = bk ? bk.schoolId : (isAdmin ? ($('bk-school').value || (STATE.schools[0] || {}).id || '') : STATE.rollcall.schoolId);
@@ -1947,8 +1975,8 @@ async function openBookingForm(bookingId, opts) {
       : `<div class="hint" style="margin-top:0">學校：<b>${esc(schoolName(schoolId))}</b></div>`}
     <div class="field"><label for="m-bk-student">學生</label><select id="m-bk-student"${bk ? ' disabled' : ''}>${stOpts()}</select></div>
     <div class="row">
-      <div class="field"><label for="m-bk-start">開始日期</label><input type="date" id="m-bk-start" value="${esc(bk ? bk.startDate : today)}"${startedLock ? ' disabled' : (isAdmin ? '' : ` min="${esc(today)}"`)}></div>
-      <div class="field"><label for="m-bk-end">結束日期</label><input type="date" id="m-bk-end" value="${esc(bk ? bk.endDate : today)}"${isAdmin ? '' : ` min="${esc(today)}"`}></div>
+      <div class="field"><label for="m-bk-start">開始日期</label><input type="date" id="m-bk-start" value="${esc(bk ? bk.startDate : defDate)}"${startedLock ? ' disabled' : (isAdmin ? '' : ` min="${esc(today)}"`)}></div>
+      <div class="field"><label for="m-bk-end">結束日期</label><input type="date" id="m-bk-end" value="${esc(bk ? bk.endDate : defDate)}"${isAdmin ? '' : ` min="${esc(today)}"`}></div>
     </div>
     <div class="bk-est${isAttend ? ' ex' : ''}" id="m-bk-est"></div>
     <div class="field"><label for="m-bk-reason">${kind === 'late' ? '備註（選填，例如幾點會到，老師點名時會看到）' : '原因（選填，老師點名時會看到）'}</label><input id="m-bk-reason" maxlength="30" value="${esc(bk ? bk.reason : '')}" placeholder="${k.placeholder}"></div>
@@ -2419,7 +2447,7 @@ async function tick() {
     } else if (STATE.token && STATE.role === 'teacher' && STATE.dayInfo && !STATE.dayInfo.open && !modalOpen) {
       // 今天不能點名：定時確認管理員是否改成補班補課
       const di = await api('getDayInfo', {}, { pill: false, flash: false });
-      if (di.day.open !== STATE.dayInfo.open) { STATE.dayInfo = di.day; renderTeacherDay(); }
+      if (di.day.open !== STATE.dayInfo.open) { STATE.dayInfo = di.day; renderTeacherDay(); if (di.day.open && $('rollcall-school-select').value) await loadRollCall(); }
     } else if (STATE.token && STATE.role === 'teacher' && STATE.rcMode === 'view' && !modalOpen) {
       await loadRollCall(true);   // 檢視模式下，其他老師的更新會自動同步過來（修改中不會被打斷）；載入後會回報所在學校
     } else if (STATE.token && STATE.role === 'teacher' && STATE.rcMode === 'edit' && !modalOpen) {
@@ -3472,6 +3500,7 @@ async function loadRollCall(silent, opts) {
   try { localStorage.setItem(lastSchoolKey(), schoolId); } catch (e) {}
   renderSchoolGrid();
   if (SAVE.queue.size) { try { await flushMarks(); } catch (e) {} }   // 換學校前先存好
+  if (STATE.dayInfo && !STATE.dayInfo.open) { await loadClosedSchool(); sendPresence(); return; }
   if (!schoolId) {
     container.innerHTML = '<div class="empty">請先選擇學校</div>';
     $('rollcall-submit-wrap').classList.add('hidden'); $('rollcall-banner').innerHTML = '';
