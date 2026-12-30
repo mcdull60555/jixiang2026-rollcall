@@ -685,6 +685,8 @@ tr.bk-picked td{background:transparent !important;}
   .bk-table td:nth-child(6)::before{content:'原因：';color:var(--muted);}
   .bk-table td:nth-child(7){grid-column:1 / 3;grid-row:5;align-self:end;font-size:12.5px;color:var(--muted);}
   .bk-table td:nth-child(7)::before{content:'登記：';}
+  .tp-table td:nth-child(6)::before{content:'備註：';}
+  .tp-table td:nth-child(7){display:none;}
   /* 修改／取消預約：右下角直立兩排，底部與「登記」那行對齊 */
   .bk-table td:nth-child(9){grid-column:3;grid-row:4 / 6;align-self:end;}
   .bk-table td:nth-child(9) .day-actions{flex-direction:column;align-items:stretch;gap:6px;margin:0;}
@@ -3100,44 +3102,146 @@ async function cancelPickupDate(btn) {
   if (res) refreshPickupDates(modal, studentId);
 }
 
-/* ---- 臨時接送：固定自走／自送的學生，某一天改成要接（老師與管理員共用同一份資料） ---- */
+/* ---- 臨時接送：固定自走／自送的學生，某一天改成要接（介面比照臨時進班） ---- */
+// 存一筆；後端還是舊版時不會回傳 temp，要明講沒有生效並復原
+async function tpSave(x) {
+  const res = await doWrite('setPickupSlot', { studentId: x.studentId, date: x.date, slot: x.slot, temp: true, reason: x.reason }, null, '已登記臨時接送');
+  if (!res) return false;
+  if (res.src !== 'temp') {
+    if (res.src === 'date') await doWrite('setPickupSlot', { studentId: x.studentId, date: x.date, slot: '' }, null, '');
+    toast('臨時接送沒有生效：請先更新 Code.gs 並部署新版本', true);
+    return false;
+  }
+  return true;
+}
+const tpRemove = x => doWrite('setPickupSlot', { studentId: x.studentId, date: x.date, slot: '' }, null, '已取消臨時接送');
+const tpDone = async ids => { await refreshRollCallKeepEdits([...new Set(ids)]); await openTempPickup(); };
+const tpDays = st => [['自送', st.selfDropDays], ['自走', st.selfWalkDays]].filter(x => (x[1] || []).length)
+  .map(x => x[0] + '週' + x[1].map(d => '一二三四五'[d - 1]).join('')).join('、');
+const tpStudentOpts = (students, sel) => `<option value="">${students.length ? '請選擇學生…' : '此校沒有固定自走／自送的學生'}</option>` +
+  students.map(st => `<option value="${esc(st.id)}"${st.id === sel ? ' selected' : ''}>${esc(st.grade)}　${esc(st.name)}（${tpDays(st)}）</option>`).join('');
+const tpSlotOpts = sel => [['pm', '下午接'], ['noon', '中午接']].map(([v, t]) => `<option value="${v}"${v === sel ? ' selected' : ''}>${t}</option>`).join('');
+
 async function openTempPickup() {
   const rc = STATE.rollcall;
   if (!rc) return;
   const r = await api('listStudents', { schoolId: rc.schoolId });
-  // 只有設定固定自走／自送的學生需要登記
-  const students = r.students.filter(st => (st.selfDropDays || []).length || (st.selfWalkDays || []).length);
-  const days = st => [['自送', st.selfDropDays], ['自走', st.selfWalkDays]].filter(x => (x[1] || []).length)
-    .map(x => x[0] + '週' + x[1].map(d => '一二三四五'[d - 1]).join('')).join('、');
+  const students = r.students.filter(st => (st.selfDropDays || []).length || (st.selfWalkDays || []).length)
+    .sort((a, b) => String(a.grade).localeCompare(String(b.grade), 'zh-Hant', { numeric: true }));
   const items = [];
-  students.forEach(st => (st.pickupDates || []).filter(x => x.temp).forEach(x => items.push(Object.assign({ st }, x))));
+  students.forEach(st => (st.pickupDates || []).filter(x => x.temp).forEach(x =>
+    items.push({ id: st.id + '|' + x.date, studentId: st.id, name: st.name, grade: st.grade, date: x.date, slot: x.slot, reason: x.reason || '' })));
   items.sort((a, b) => a.date.localeCompare(b.date));
   const school = (STATE.schools || []).find(s => s.id === rc.schoolId);
-  const modal = buildModal(`臨時進班／接送：${school ? school.name : ''}`, `
+  const schoolName = school ? school.name : '';
+  const rows = items.map(x => `<tr data-bk-id="${esc(x.id)}">
+      <td><label class="bk-sel"><input type="checkbox" class="bk-chk" data-id="${esc(x.id)}" aria-label="選取 ${esc(x.name)}">${esc(schoolName)}</label></td><td><b>${esc(x.grade) || '-'}</b></td><td class="p-name">${esc(x.name)}</td>
+      <td><b>${esc(mdw(x.date))}</b></td><td><span class="pk-tag pk-${x.slot}">${PK[x.slot].label}</span></td><td>${esc(x.reason) || '-'}</td><td></td>
+      <td><span class="pill">${x.date === STATE.today ? '今天' : '尚未開始'}</span></td>
+      <td><div class="day-actions"><button type="button" class="btn btn-secondary btn-sm" data-tp-edit="${esc(x.id)}">修改</button><button type="button" class="btn btn-secondary btn-sm bk-cancel" data-tp-del="${esc(x.id)}">取消登記</button></div></td></tr>`).join('');
+  const modal = buildModal(`臨時進班／接送：${schoolName}`, `
     ${exTabsHtml('pickup')}
     <p class="hint" style="margin-top:0">固定自走／自送的學生某一天需要我們接時在這裡登記，只影響那一天。</p>
-    <div class="pkd-add" style="display:grid;grid-template-columns:minmax(0,1fr)">
-      <select id="t-tp-st" aria-label="學生">${students.map(st => `<option value="${esc(st.id)}">${esc(st.grade)} ${esc(st.name)}（${days(st)}）</option>`).join('')}</select>
-      <input type="date" id="t-tp-date" min="${esc(STATE.today || '')}" aria-label="日期">
-      <select id="t-tp-slot" aria-label="接送時段"><option value="pm">下午接</option><option value="noon">中午接</option></select>
-      <input id="t-tp-reason" maxlength="30" placeholder="備註（選填，例如地點、時間）" aria-label="備註" style="min-width:120px">
-      <button type="button" class="btn btn-primary btn-sm" id="t-tp-add"${students.length ? '' : ' disabled'}>登記</button>
-    </div>
-    <div class="pkd-list" style="margin-top:12px">${items.length ? items.map((x, i) => `<div class="pkd-item"><b>${esc(mdw(x.date))}</b><span>${esc(x.st.name)}</span><span class="pk-tag pk-${x.slot}">${PK[x.slot].label}</span>${x.reason ? `<span class="pk-why">${esc(x.reason)}</span>` : ''}<button type="button" class="btn btn-secondary btn-sm" data-i="${i}">取消</button></div>`).join('') : '<div class="hint" style="margin:0">目前沒有臨時接送</div>'}</div>
+    <button type="button" class="btn btn-teal btn-sm" id="t-tp-add">+ 新增臨時接送</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="t-tp-batch">批次登記</button>
+    <div class="bk-selbar hidden" style="margin-top:12px"></div>
+    <div class="table-wrap" style="margin-top:12px"><table class="bk-table tp-table">
+      <thead><tr><th><label class="bk-sel"><input type="checkbox" class="bk-chk-all" aria-label="全選">學校</label></th><th>年級班級</th><th>學生姓名</th><th>接送日期</th><th>時段</th><th>備註</th><th></th><th>狀態</th><th></th></tr></thead>
+      <tbody>${items.length ? rows : '<tr><td colspan="9" class="empty">這間學校目前沒有臨時接送</td></tr>'}</tbody></table></div>
   `, null, { hideConfirm: true, wide: true });
-  const save = async (studentId, payload, msg) => {
-    const res = await doWrite('setPickupSlot', Object.assign({ studentId }, payload), null, msg);
-    if (!res) return;
-    await refreshRollCallKeepEdits(studentId);
-    await openTempPickup();
-  };
   wireExTabs(modal);
-  modal.querySelector('#t-tp-add').onclick = () => {
-    const date = modal.querySelector('#t-tp-date').value;
-    if (!date) { toast('請先選擇日期', true); return; }
-    save(modal.querySelector('#t-tp-st').value, { date, slot: modal.querySelector('#t-tp-slot').value, temp: true, reason: modal.querySelector('#t-tp-reason').value.trim() }, '已登記臨時接送');
+  const find = id => items.find(x => x.id === id);
+  modal.querySelector('#t-tp-add').onclick = () => openTempForm(students, null);
+  modal.querySelector('#t-tp-batch').onclick = () => openTempBatch(students);
+  modal.querySelectorAll('button[data-tp-edit]').forEach(b => { b.onclick = () => openTempForm(students, find(b.dataset.tpEdit)); });
+  modal.querySelectorAll('button[data-tp-del]').forEach(b => { b.onclick = () => cancelTemp([find(b.dataset.tpDel)]); });
+  wireTempSelect(modal, items, find);
+}
+
+function wireTempSelect(modal, items, find) {
+  const table = modal.querySelector('.tp-table'), bar = modal.querySelector('.bk-selbar'), all = table.querySelector('.bk-chk-all');
+  const boxes = () => [...table.querySelectorAll('.bk-chk')];
+  const picked = () => boxes().filter(b => b.checked).map(b => find(b.dataset.id));
+  bar.innerHTML = `<button type="button" class="link-btn bk-sel-all">全選</button><span class="bk-seln"></span>
+    <span class="bk-sel-acts"><button type="button" class="btn btn-secondary btn-sm bk-sel-edit">批次修改</button>
+    <button type="button" class="btn btn-secondary btn-sm bk-cancel bk-sel-del">批次取消登記</button>
+    <button type="button" class="link-btn bk-sel-clear">清除選取</button></span>`;
+  const sync = () => {
+    const n = picked().length, t = items.length;
+    bar.classList.toggle('hidden', !t);
+    bar.classList.toggle('on', n > 0);
+    bar.querySelector('.bk-seln').textContent = n ? `已選 ${n} 筆` : '勾選多筆可以一起修改或取消';
+    bar.querySelector('.bk-sel-acts').classList.toggle('hidden', !n);
+    bar.querySelector('.bk-sel-all').textContent = n && n === t ? '全不選' : '全選';
+    all.checked = !!t && n === t; all.indeterminate = n > 0 && n < t; all.disabled = !t;
+    table.querySelectorAll('tr[data-bk-id]').forEach(tr => tr.classList.toggle('bk-picked', !!tr.querySelector('.bk-chk:checked')));
   };
-  modal.querySelectorAll('button[data-i]').forEach(b => { b.onclick = () => { const x = items[b.dataset.i]; save(x.st.id, { date: x.date, slot: '' }, '已取消臨時接送'); }; });
+  const setAll = on => { boxes().forEach(b => { b.checked = on; }); sync(); };
+  table.onchange = e => { if (e.target === all) setAll(all.checked); else if (e.target.classList.contains('bk-chk')) sync(); };
+  bar.querySelector('.bk-sel-all').onclick = () => { const n = picked().length; setAll(!(n && n === items.length)); };
+  bar.querySelector('.bk-sel-clear').onclick = () => setAll(false);
+  bar.querySelector('.bk-sel-edit').onclick = () => openTempBatchEdit(picked());
+  bar.querySelector('.bk-sel-del').onclick = () => cancelTemp(picked());
+  sync();
+}
+
+async function cancelTemp(list) {
+  const ok = await confirmBox('取消臨時接送', list.map(x => `<b>${esc(x.name)}</b>　${esc(mdw(x.date))}`).join('<br>'), '確定取消', true);
+  if (ok) { for (const x of list) if (!await tpRemove(x)) break; }
+  await tpDone(list.map(x => x.studentId));
+}
+
+function openTempForm(students, old) {
+  const modal = buildModal(`${old ? '修改' : '新增'}臨時接送`, `
+    <div class="field"><label for="m-tp-student">學生</label><select id="m-tp-student"${old ? ' disabled' : ''}>${tpStudentOpts(students, old && old.studentId)}</select></div>
+    <div class="row">
+      <div class="field"><label for="m-tp-date">接送日期</label><input type="date" id="m-tp-date" min="${esc(STATE.today || '')}" value="${esc(old ? old.date : '')}"></div>
+      <div class="field"><label for="m-tp-slot">時段</label><select id="m-tp-slot">${tpSlotOpts(old ? old.slot : 'pm')}</select></div>
+    </div>
+    <div class="field"><label for="m-tp-reason">備註（選填）</label><input id="m-tp-reason" maxlength="30" value="${esc(old ? old.reason : '')}"></div>
+  `, async () => {
+    const q = id => modal.querySelector(id).value.trim();
+    const x = { studentId: q('#m-tp-student'), date: q('#m-tp-date'), slot: q('#m-tp-slot'), reason: q('#m-tp-reason') };
+    if (!x.studentId || !x.date) { toast('請選擇學生和日期', true); return false; }
+    if (old && old.date === x.date && old.reason && !x.reason && !await tpRemove(old)) return false;   // 清掉備註要先移除
+    if (!await tpSave(x)) return false;
+    if (old && old.date !== x.date) await tpRemove(old);
+    setTimeout(() => tpDone([x.studentId]), 0);
+  }, { confirmText: old ? '儲存' : '登記' });
+}
+
+function openTempBatch(students) {
+  const row = () => `<div class="pkd-add m-tp-row" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-bottom:12px">
+    <select class="r-st" aria-label="學生" style="grid-column:1 / -1">${tpStudentOpts(students)}</select>
+    <input type="date" class="r-date" min="${esc(STATE.today || '')}" aria-label="接送日期"><select class="r-slot" aria-label="時段">${tpSlotOpts('pm')}</select>
+    <input class="r-reason" maxlength="30" placeholder="備註（選填）" aria-label="備註" style="grid-column:1 / -1"></div>`;
+  const modal = buildModal('批次登記臨時接送', `<div id="m-tp-rows">${row()}${row()}</div>
+    <button type="button" class="btn btn-secondary btn-sm" id="m-tp-more">+ 再加一列</button>`, async () => {
+    const list = [];
+    for (const el of modal.querySelectorAll('.m-tp-row')) {
+      const q = c => el.querySelector(c).value.trim();
+      const x = { studentId: q('.r-st'), date: q('.r-date'), slot: q('.r-slot'), reason: q('.r-reason') };
+      if (!x.studentId && !x.date) continue;
+      if (!x.studentId || !x.date) { toast('有一列缺少學生或日期', true); return false; }
+      list.push({ x, el });
+    }
+    if (!list.length) { toast(errMsg('BATCH_EMPTY'), true); return false; }
+    for (const { x, el } of list) { if (!await tpSave(x)) return false; el.remove(); }   // 存好的列移掉，失敗的留著改
+    setTimeout(() => tpDone(list.map(i => i.x.studentId)), 0);
+  }, { confirmText: '登記' });
+  modal.querySelector('#m-tp-more').onclick = () => modal.querySelector('#m-tp-rows').insertAdjacentHTML('beforeend', row());
+}
+
+function openTempBatchEdit(list) {
+  const modal = buildModal(`批次修改臨時接送（${list.length} 筆）`, `
+    <div class="field"><label for="m-tp-slot">時段</label><select id="m-tp-slot"><option value="">不修改</option><option value="pm">下午接</option><option value="noon">中午接</option></select></div>
+    <div class="field"><label for="m-tp-reason">備註</label><input id="m-tp-reason" maxlength="30" placeholder="留空＝不修改"></div>
+  `, async () => {
+    const slot = modal.querySelector('#m-tp-slot').value, reason = modal.querySelector('#m-tp-reason').value.trim();
+    if (!slot && !reason) { toast(errMsg('BATCH_NOTHING'), true); return false; }
+    for (const x of list) if (!await tpSave({ studentId: x.studentId, date: x.date, slot: slot || x.slot, reason: reason || x.reason })) return false;
+    setTimeout(() => tpDone(list.map(x => x.studentId)), 0);
+  }, { confirmText: '儲存' });
 }
 
 function deleteStudent(id) { return deleteStudentsByIds([id]); }
