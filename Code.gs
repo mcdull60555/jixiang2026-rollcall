@@ -2579,6 +2579,7 @@ function unmarkedBySlot_(date) {
     var lb = ctx.lateOn(st.id, today);
     if (lb && stt !== 'leave') st = Object.assign({}, st, { lateNote: lateLabel_(lb) });   // 晚進班的學生照樣列在未點名，名字後面加註記
     if (stt !== 'leave' && tempPickupOn_(st, today, pk)) st = Object.assign({}, st, { lateNote: (st.lateNote ? st.lateNote + ' ' : '') + '🚗臨時接' });
+    if (stt !== 'leave' && ctx.extraOn(st.id, today)) st = Object.assign({}, st, { lateNote: (st.lateNote ? st.lateNote + ' ' : '') + '📌臨時進班' });
     if (stt === 'leave') {   // 請假的另外記下來，只給查詢指令顯示（不算未點名）
       var bk = ctx.bookingOn(st.id, today), lv = Object.assign({}, st, { reason: bk ? String(bk.reason || '') : '' });
       schools[st.schoolId][pickupInfo_(st, today, pk).slot === 'noon' ? 'leaveNoon' : 'leavePm'].push(lv);
