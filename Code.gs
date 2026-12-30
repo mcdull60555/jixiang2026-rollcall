@@ -908,7 +908,8 @@ function actionListStudents(body) {
   var today = today_(), byStudent = {};
   sheetToObjects(SHEET_PICKUP).forEach(function (o) {
     if (String(o.date) < today) return;
-    (byStudent[o.studentId] = byStudent[o.studentId] || []).push({ date: String(o.date), slot: String(o.slot), reason: String(o.reason || '') });
+    var ov = parseOvSlot_(o.slot);
+    if (ov) (byStudent[o.studentId] = byStudent[o.studentId] || []).push({ date: String(o.date), slot: ov.slot, temp: ov.temp, reason: String(o.reason || '') });
   });
   students.forEach(function (st) {
     st.pickupDates = (byStudent[st.id] || []).sort(function (a, b) { return a.date.localeCompare(b.date); });
@@ -1083,7 +1084,8 @@ function pickupCtx_() {
 // 回傳 { slot: 'noon'|'pm', src: 'date'|'allNoon'|'week'|'grade', reason }
 function pickupInfo_(st, date, pk) {
   var o = pk.overrides[st.id + '|' + date];
-  if (o && (o.slot === 'noon' || o.slot === 'pm')) return { slot: o.slot, src: 'date', reason: String(o.reason || '') };
+  var ov = o ? parseOvSlot_(o.slot) : null;
+  if (ov) return { slot: ov.slot, src: ov.temp ? 'temp' : 'date', reason: String(o.reason || '') };
   if (pk.allNoon[date]) return { slot: 'noon', src: 'allNoon', reason: String(pk.allNoon[date].reason || '') };
   var wd = (pk.follow && pk.follow[date]) || weekdayOf(date), base = pickupBase_(st.grade, wd, pk.rulesOf(st.schoolId));
   var mine = wd >= 1 && wd <= 5 ? parsePickupOverride_(st.pickupOverride)[wd] : '';
@@ -1091,11 +1093,23 @@ function pickupInfo_(st, date, pk) {
   return { slot: base, src: 'grade', reason: '' };
 }
 
+// PickupOverrides 的 slot 欄：'noon' / 'pm' = 單日改時段；'temp-noon' / 'temp-pm' = 臨時接送（固定自走／自送的學生只有這天要接）
+function parseOvSlot_(v) {
+  var m = String(v || '').match(/^(temp-)?(noon|pm)$/);
+  return m ? { temp: !!m[1], slot: m[2] } : null;
+}
+// 這天是固定自走／自送日、但登記了臨時接送
+function tempPickupOn_(st, date, pk) {
+  var o = pk.overrides[st.id + '|' + date], ov = o ? parseOvSlot_(o.slot) : null;
+  var wd = weekdayOf(date);
+  return !!(ov && ov.temp && (parseDays_(st.selfDropDays).indexOf(wd) !== -1 || parseDays_(st.selfWalkDays).indexOf(wd) !== -1));
+}
+
 // 這天需要「接」這位學生才有時段；每週設定為自走／自送／固定不進班（沒有臨時進班）→ 回傳 null
 function pickupSlotFor_(st, date, ctx, pk) {
   var wd = ctx.wdOf(date);
   if (wd >= 1 && wd <= 5) {
-    if (parseDays_(st.selfDropDays).indexOf(wd) !== -1 || parseDays_(st.selfWalkDays).indexOf(wd) !== -1) return null;
+    if ((parseDays_(st.selfDropDays).indexOf(wd) !== -1 || parseDays_(st.selfWalkDays).indexOf(wd) !== -1) && !tempPickupOn_(st, date, pk)) return null;
     if (ctx.isFixed(st.id, date)) return null;
   }
   return pickupInfo_(st, date, pk);
@@ -1108,19 +1122,29 @@ function actionSetPickupSlot(body) {
   var date = body.date ? String(body.date) : today;
   if (!isDateStr_(date)) return { ok: false, error: 'DATE_REQUIRED' };
   if (date < today) return { ok: false, error: 'DATE_PAST' };
-  if (s.role !== 'admin' && date !== today) return { ok: false, error: 'FORBIDDEN' };
+  var wantTemp = body.temp === true;
   var slot = String(body.slot || '');
   if (slot !== '' && slot !== 'noon' && slot !== 'pm') return { ok: false, error: 'UNKNOWN_ACTION' };
   var st = sheetToObjects(SHEET_STUDENTS).filter(function (x) { return x.id === body.studentId && isActive_(x.active); })[0];
   if (!st) return { ok: false, error: 'STUDENT_NOT_FOUND' };
-  deleteRows_(SHEET_PICKUP, sheetToObjects(SHEET_PICKUP).filter(function (o) { return o.studentId === st.id && String(o.date) === date; }));
+  var mine = sheetToObjects(SHEET_PICKUP).filter(function (o) { return o.studentId === st.id && String(o.date) === date; });
+  var old = mine.length ? parseOvSlot_(mine[0].slot) : null;
+  var isTemp = wantTemp || !!(old && old.temp && slot);   // 臨時接送的學生改中午／下午，仍然是臨時接送
+  // 老師只能調整今天；臨時接送（登記或取消）老師可以先做今天以後的
+  if (s.role !== 'admin' && date !== today && !wantTemp && !(old && old.temp)) return { ok: false, error: 'FORBIDDEN' };
+  if (wantTemp && slot) {
+    var wd = weekdayOf(date);
+    if (!dayInfo_(date, specialDays_()).open || (parseDays_(st.selfDropDays).indexOf(wd) === -1 && parseDays_(st.selfWalkDays).indexOf(wd) === -1)) return { ok: false, error: 'TEMP_NOT_SELF' };
+  }
+  var reason = String(body.reason || '').trim().slice(0, 30) || (isTemp && mine.length ? String(mine[0].reason || '') : '');
+  deleteRows_(SHEET_PICKUP, mine);
   var def = pickupInfo_(st, date, pickupCtx_());   // 沒有單日例外時的時段
-  if (slot && slot !== def.slot) {
+  if (slot && (isTemp || slot !== def.slot)) {
     appendObject(SHEET_PICKUP, {
-      id: genId('P'), schoolId: st.schoolId, studentId: st.id, date: date, slot: slot,
-      reason: String(body.reason || '').trim().slice(0, 30), createdBy: s.name, createdAt: new Date().toISOString()
+      id: genId('P'), schoolId: st.schoolId, studentId: st.id, date: date, slot: (isTemp ? 'temp-' : '') + slot,
+      reason: reason, createdBy: s.name, createdAt: new Date().toISOString()
     });
-    return { ok: true, date: date, slot: slot, src: 'date' };
+    return { ok: true, date: date, slot: slot, src: isTemp ? 'temp' : 'date' };
   }
   return { ok: true, date: date, slot: def.slot, src: def.src };
 }
@@ -1770,7 +1794,7 @@ function actionGetMakeupRollCall(body) {
   var wd = weekdayOf(date);
   var recs = {};
   sheetToObjects(SHEET_ATTENDANCE).forEach(function (a) { if (a.schoolId === body.schoolId && String(a.date) === date) recs[a.studentId] = a; });
-  var out = [];
+  var out = [], pk = pickupCtx_();
   activeStudentsOf_(body.schoolId).forEach(function (st) {
     if (!studentExistsOn_(st, date) && !ctx.teacherSet(recs[st.id])) return;
     var status = ctx.status(st.id, date);
@@ -1778,7 +1802,7 @@ function actionGetMakeupRollCall(body) {
     var so = studentOut_(st), a = recs[st.id], mine = !!ctx.teacherSet(a);
     out.push({
       id: so.id, name: so.name, grade: so.grade, status: status, locked: status === 'leave' && !mine,
-      fixedMode: so.selfDropDays.indexOf(wd) !== -1 ? 'selfDrop' : (so.selfWalkDays.indexOf(wd) !== -1 ? 'selfWalk' : ''),
+      fixedMode: tempPickupOn_(st, date, pk) ? '' : so.selfDropDays.indexOf(wd) !== -1 ? 'selfDrop' : (so.selfWalkDays.indexOf(wd) !== -1 ? 'selfWalk' : ''),
       markedBy: mine ? a.teacherName : '', markedAt: mine ? String(a.submittedAt) : '', makeup: mine && isMakeupAt_(date, a.submittedAt)
     });
   });
@@ -1853,7 +1877,7 @@ function actionGetRollCall(body) {
       slot: pick ? pick.slot : (so.selfDropDays.indexOf(wd) !== -1 || so.selfWalkDays.indexOf(wd) !== -1 ? pickupInfo_(st, date, pk).slot : ''),   // 分頁、未點名人數用：自走／自送的學生依他們選的時段歸中午或下午
       contacts: so.contacts, note: so.note, status: status, defaultStatus: ctx.defaultOf(st.id, date), fixedOffDays: so.fixedOffDays,
       // 今天是這位學生固定的自送／自走日：只當提示，不自動預填狀態（要老師確認到班後再點）
-      fixedMode: so.selfDropDays.indexOf(wd) !== -1 ? 'selfDrop' : (so.selfWalkDays.indexOf(wd) !== -1 ? 'selfWalk' : ''),
+      fixedMode: pick && pick.src === 'temp' ? '' : (so.selfDropDays.indexOf(wd) !== -1 ? 'selfDrop' : (so.selfWalkDays.indexOf(wd) !== -1 ? 'selfWalk' : '')),
       booking: bk ? bookingBrief_(bk) : null, extra: exb ? bookingBrief_(exb) : null, late: lateB ? bookingBrief_(lateB) : null,
       markedBy: byTeacher ? existing.teacherName : '', markedAt: byTeacher ? String(existing.submittedAt) : ''
     };
@@ -2554,13 +2578,14 @@ function unmarkedBySlot_(date) {
     if (!studentExistsOn_(st, today) && !ctx.teacherSet(ctx.rec[today + '|' + st.id])) return;
     var lb = ctx.lateOn(st.id, today);
     if (lb && stt !== 'leave') st = Object.assign({}, st, { lateNote: lateLabel_(lb) });   // 晚進班的學生照樣列在未點名，名字後面加註記
+    if (stt !== 'leave' && tempPickupOn_(st, today, pk)) st = Object.assign({}, st, { lateNote: (st.lateNote ? st.lateNote + ' ' : '') + '🚗臨時接' });
     if (stt === 'leave') {   // 請假的另外記下來，只給查詢指令顯示（不算未點名）
       var bk = ctx.bookingOn(st.id, today), lv = Object.assign({}, st, { reason: bk ? String(bk.reason || '') : '' });
       schools[st.schoolId][pickupInfo_(st, today, pk).slot === 'noon' ? 'leaveNoon' : 'leavePm'].push(lv);
       return;
     }
     // 今天固定自走／自送的人（不管點了沒）＋當天被點成自走／自送的人都記下來，通知最下面列出，不計入人數
-    var selfTag = (wd >= 1 && wd <= 5 && stt !== 'fixedOff') ? (parseDays_(st.selfDropDays).indexOf(wd) !== -1 ? '自送' : (parseDays_(st.selfWalkDays).indexOf(wd) !== -1 ? '自走' : '')) : '';
+    var selfTag = (wd >= 1 && wd <= 5 && stt !== 'fixedOff' && !tempPickupOn_(st, today, pk)) ? (parseDays_(st.selfDropDays).indexOf(wd) !== -1 ? '自送' : (parseDays_(st.selfWalkDays).indexOf(wd) !== -1 ? '自走' : '')) : '';
     // 老師當天實際點成自送／自走的（不是固定的、臨時點的）也要列出，以實際點名結果為準，一樣不計入人數
     if (stt === 'selfDrop') selfTag = '自送';
     else if (stt === 'selfWalk') selfTag = '自走';

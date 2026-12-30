@@ -1003,7 +1003,7 @@ tr.bk-picked td{background:transparent !important;}
         <div class="field-label-text" id="rc-school-label">選擇學校（點一下就進入該校點名）</div>
         <div id="rollcall-school-grid" class="school-grid" role="group" aria-label="選擇學校"></div>
         <select id="rollcall-school-select" class="hidden" aria-hidden="true" tabindex="-1" onchange="loadRollCall()"><option value="">請選擇學校…</option></select>
-        <div class="field rc-bk-field" style="margin-top:4px"><button type="button" class="btn btn-secondary hidden" id="rc-bk-btn" onclick="openTeacherBookings()">📅 預約請假</button><button type="button" class="btn btn-secondary hidden" id="rc-ex-btn" onclick="openTeacherBookings('attend')">📌 臨時進班</button><button type="button" class="btn btn-secondary hidden" id="rc-lt-btn" onclick="openTeacherBookings('late')">⏰ 晚進班</button><button type="button" class="btn btn-secondary" id="rc-mk-btn" onclick="openMakeup()">📝 補點名<span class="rc-mk-n hidden" id="rc-mk-n"></span></button></div>
+        <div class="field rc-bk-field" style="margin-top:4px"><button type="button" class="btn btn-secondary hidden" id="rc-bk-btn" onclick="openTeacherBookings()">📅 預約請假</button><button type="button" class="btn btn-secondary hidden" id="rc-ex-btn" onclick="openTeacherBookings('attend')">📌 臨時進班／接送</button><button type="button" class="btn btn-secondary hidden" id="rc-lt-btn" onclick="openTeacherBookings('late')">⏰ 晚進班</button><button type="button" class="btn btn-secondary" id="rc-mk-btn" onclick="openMakeup()">📝 補點名<span class="rc-mk-n hidden" id="rc-mk-n"></span></button></div>
       </div>
       <div id="rc-presence"></div>
       <div id="rollcall-banner"></div>
@@ -1114,7 +1114,7 @@ function errMsg(code) {
     USERNAME_TAKEN: '此帳號已被使用', WRONG_OLD_PASSWORD: '原密碼不正確', PASSWORD_REQUIRED: '請輸入新密碼',
     NAME_REQUIRED: '請輸入名稱', NAME_TOO_LONG: '名稱太長（最多 12 字）', SCHOOL_EXISTS: '已有同名學校',
     STUDENT_NOT_FOUND: '找不到該學生', TEACHER_NOT_FOUND: '找不到該老師', UNKNOWN_ACTION: '後端版本過舊，請重新部署 Code.gs',
-    BUSY: '目前多人同時操作中，請稍後再試一次', DATE_REQUIRED: '請選擇日期', DATE_PAST: '不能設定已經過去的日期', NOT_WEEKEND: '補班補課只能設定在星期六或星期日', NOT_WEEKDAY: '星期六、日本來就放假，不需要設定國定假日', DAY_NOT_FOUND: '這天沒有特別設定（可能已被取消）', DAY_EXISTS: '新的日期已經有設定了，請先取消那天的設定或改選其他日期', INVALID_DAYS: '有日期設定不正確，請檢查後再送出', DAY_CLOSED: '今天不能點名', BOOKING_PAST: '老師只能登記今天（含）以後的預約請假，結束日期不能早於今天', BOOKING_STARTED: '這筆預約已經結束（或要更改開始日期），請聯絡管理員處理', BOOKING_OVERLAP: '這位學生在這段期間已經有預約請假', BOOKING_NO_DAYS: '這段期間沒有上課日（都是例假日、國定假日或學生固定不進班的日子）', BOOKING_RANGE: '結束日期不能早於開始日期', BOOKING_TOO_OLD: '只能補登 40 天內的預約請假', BOOKING_TOO_LONG: '一次最多登記 120 天', BOOKING_NOT_FOUND: '找不到這筆預約（可能已被取消）', EXTRA_NOT_FIXED: '這位學生沒有設定固定不進班，不需要登記臨時進班', EXTRA_OVERLAP: '這位學生在這段期間已經有臨時進班登記', LATE_OVERLAP: '這位學生在這段期間已經有晚進班提醒', LATE_NO_DAYS: '這段期間沒有上課日（都是例假日、國定假日或學生固定不進班的日子）', EXTRA_NO_DAYS: '這段期間沒有這位學生固定不進班的上課日，不需要登記', BATCH_EMPTY: '請至少填寫一列', BATCH_NOTHING: '請至少勾選一個要修改的項目', BATCH_TOO_MANY: '一次最多登記 100 列', SCHOOL_NOT_FOUND: '找不到這間學校（可能已被刪除）', GRADE_REQUIRED: '請填寫年級班級', CONTACT_REQUIRED: '請至少填寫一組聯絡人與聯絡電話', INVALID_ROWS: '有學生資料不完整（姓名、年級班級、聯絡人與聯絡電話為必填）', USERNAME_REQUIRED: '請填寫登入帳號', CONFLICT: '這間學校的點名剛被其他老師更新', INCOMPLETE: '還有學生尚未點名', MAKEUP_RANGE: '只能補最近幾天（昨天以前、不含今天）的點名，這天已超過範圍', MARK_NOT_FOUND: '找不到這筆點名（可能已被取消）', MARK_NOT_MAKEUP: '當天點的名不能在這裡取消，請聯絡管理員'
+    BUSY: '目前多人同時操作中，請稍後再試一次', DATE_REQUIRED: '請選擇日期', DATE_PAST: '不能設定已經過去的日期', NOT_WEEKEND: '補班補課只能設定在星期六或星期日', NOT_WEEKDAY: '星期六、日本來就放假，不需要設定國定假日', DAY_NOT_FOUND: '這天沒有特別設定（可能已被取消）', DAY_EXISTS: '新的日期已經有設定了，請先取消那天的設定或改選其他日期', INVALID_DAYS: '有日期設定不正確，請檢查後再送出', DAY_CLOSED: '今天不能點名', BOOKING_PAST: '老師只能登記今天（含）以後的預約請假，結束日期不能早於今天', BOOKING_STARTED: '這筆預約已經結束（或要更改開始日期），請聯絡管理員處理', BOOKING_OVERLAP: '這位學生在這段期間已經有預約請假', BOOKING_NO_DAYS: '這段期間沒有上課日（都是例假日、國定假日或學生固定不進班的日子）', BOOKING_RANGE: '結束日期不能早於開始日期', BOOKING_TOO_OLD: '只能補登 40 天內的預約請假', BOOKING_TOO_LONG: '一次最多登記 120 天', BOOKING_NOT_FOUND: '找不到這筆預約（可能已被取消）', EXTRA_NOT_FIXED: '這位學生沒有設定固定不進班，不需要登記臨時進班', EXTRA_OVERLAP: '這位學生在這段期間已經有臨時進班登記',  TEMP_NOT_SELF: '這天不是這位學生固定自走／自送的上課日，不需要登記臨時接送', LATE_OVERLAP: '這位學生在這段期間已經有晚進班提醒', LATE_NO_DAYS: '這段期間沒有上課日（都是例假日、國定假日或學生固定不進班的日子）', EXTRA_NO_DAYS: '這段期間沒有這位學生固定不進班的上課日，不需要登記', BATCH_EMPTY: '請至少填寫一列', BATCH_NOTHING: '請至少勾選一個要修改的項目', BATCH_TOO_MANY: '一次最多登記 100 列', SCHOOL_NOT_FOUND: '找不到這間學校（可能已被刪除）', GRADE_REQUIRED: '請填寫年級班級', CONTACT_REQUIRED: '請至少填寫一組聯絡人與聯絡電話', INVALID_ROWS: '有學生資料不完整（姓名、年級班級、聯絡人與聯絡電話為必填）', USERNAME_REQUIRED: '請填寫登入帳號', CONFLICT: '這間學校的點名剛被其他老師更新', INCOMPLETE: '還有學生尚未點名', MAKEUP_RANGE: '只能補最近幾天（昨天以前、不含今天）的點名，這天已超過範圍', MARK_NOT_FOUND: '找不到這筆點名（可能已被取消）', MARK_NOT_MAKEUP: '當天點的名不能在這裡取消，請聯絡管理員'
   };
   return map[code] || ('發生錯誤（' + code + '）');
 }
@@ -2361,6 +2361,14 @@ async function refreshRollCallKeepEdits(changedId) {
   STATE.rollcall.students.forEach(st => { const mine = SAVE.touched.get(st.id); if (!changed.includes(st.id) && keep[st.id] !== undefined && !(mine && mine.at >= t0)) st.status = keep[st.id]; });
   renderRcEdit();
 }
+// 「臨時進班／接送」視窗上方的切換鈕
+function exTabsHtml(cur) {
+  return '<div class="pk-tabs" role="tablist">' + [['attend', '📌 臨時進班'], ['pickup', '🚗 臨時接送']].map(([k, label]) =>
+    `<button type="button" role="tab" class="pk-tab${cur === k ? ' on' : ''}" aria-selected="${cur === k}" data-ex="${k}">${label}</button>`).join('') + '</div>';
+}
+function wireExTabs(modal) {
+  modal.querySelectorAll('button[data-ex]').forEach(b => { b.onclick = () => b.dataset.ex === 'pickup' ? openTempPickup() : openTeacherBookings('attend'); });
+}
 // 老師端：查看並登記目前學校的預約請假 / 臨時進班
 async function openTeacherBookings(kind) {
   kind = bkKindOf(kind);
@@ -2371,7 +2379,8 @@ async function openTeacherBookings(kind) {
   const list = r.items;
   const after = async changedId => { await refreshRollCallKeepEdits(changedId); await openTeacherBookings(kind); };
   const school = (STATE.schools || []).find(s => s.id === rc.schoolId);
-  const modal = buildModal(`${k.name}：${school ? school.name : ''}`, `
+  const modal = buildModal(`${kind === 'attend' ? '臨時進班／接送' : k.name}：${school ? school.name : ''}`, `
+    ${kind === 'attend' ? exTabsHtml('attend') : ''}
     <p class="hint" style="margin-top:0">${kind === 'attend'
       ? '固定不進班的學生因臨時或考前加強要來上課時在這裡登記，那幾天就會變成一般進班，點名時不會再顯示固定不進班。'
       : (kind === 'late' ? '學生某幾天會比原本的接送時段晚進班時在這裡登記，點名時會顯示「⏰ 晚進班」與備註，只是提醒，不會改變點名狀態。'
@@ -2383,6 +2392,7 @@ async function openTeacherBookings(kind) {
       <thead><tr><th><label class="bk-sel"><input type="checkbox" class="bk-chk-all" aria-label="全選">學校</label></th><th>年級班級</th><th>學生姓名</th><th>${k.range}</th><th>天數</th><th>${kind === 'late' ? '備註' : '原因'}</th><th>登記者</th><th>狀態</th><th></th></tr></thead>
       <tbody>${list.length ? bookingRowsHtml(list, false, r.today, kind) : `<tr><td colspan="9" class="empty">這間學校目前沒有${k.name}</td></tr>`}</tbody></table></div>
   `, null, { hideConfirm: true, wide: true });
+  wireExTabs(modal);
   // 清單內的按鈕改成老師端版本
   modal.querySelectorAll('button[data-bk-edit]').forEach(b => { const id = b.dataset.bkEdit; b.addEventListener('click', () => openBookingForm(id, { kind, list, afterSave: after })); });
   modal.querySelectorAll('button[data-bk-del]').forEach(b => { const id = b.dataset.bkDel; b.addEventListener('click', () => deleteBooking(id, { kind, list, afterSave: after })); });
@@ -2879,7 +2889,7 @@ function studentPickup(st, d) {
 function pickupTagHtml(st, button) {
   if (!st.pickup) return '';
   const label = PK[st.pickup].label;
-  const why = st.pickupSrc === 'allNoon' ? '休業式／結業式' : st.pickupSrc === 'date' ? ('單日例外' + (st.pickupReason ? '：' + st.pickupReason : '')) : st.pickupSrc === 'week' ? '個別調整' : '';
+  const why = st.pickupSrc === 'allNoon' ? '休業式／結業式' : st.pickupSrc === 'temp' ? '🚗 臨時接' : st.pickupSrc === 'date' ? ('單日例外' + (st.pickupReason ? '：' + st.pickupReason : '')) : st.pickupSrc === 'week' ? '個別調整' : '';
   const tag = button
     ? `<button type="button" class="pk-tag pk-${st.pickup} pk-btn" data-sid="${esc(st.id)}" title="點一下可只調整今天的接送時段">${label}</button>`
     : `<span class="pk-tag pk-${st.pickup}">${label}</span>`;
@@ -3014,7 +3024,7 @@ function openStudentModal(studentId) {
       <div class="pkd-list" id="m-pkd-list">${pickupDatesHtml(student.pickupDates || [])}</div>
       <div class="pkd-add" id="m-pkd-add" data-sid="${esc(student.id)}">
         <input type="date" id="m-pkd-date" min="${esc(STATE.today || '')}" aria-label="例外日期">
-        <select id="m-pkd-slot" aria-label="改成"><option value="noon">改中午接</option><option value="pm">改下午接</option></select>
+        <select id="m-pkd-slot" aria-label="改成"><option value="noon">改中午接</option><option value="pm">改下午接</option><option value="temp-noon">臨時接（中午）</option><option value="temp-pm">臨時接（下午）</option></select>
         <input id="m-pkd-reason" maxlength="30" placeholder="原因（選填）" aria-label="原因" style="min-width:120px">
         <button type="button" class="btn btn-secondary btn-sm" onclick="addPickupDate(this)">新增例外</button>
       </div></div>` : ''}
@@ -3064,7 +3074,7 @@ function openStudentModal(studentId) {
 
 /* ---- 單日例外：某位學生某一天改成中午接／下午接 ---- */
 function pickupDatesHtml(list) {
-  return list.length ? list.map(x => `<div class="pkd-item"><b>${esc(mdw(x.date))}</b><span class="pk-tag pk-${x.slot}">改${PK[x.slot].label}</span>` +
+  return list.length ? list.map(x => `<div class="pkd-item"><b>${esc(mdw(x.date))}</b><span class="pk-tag pk-${x.slot}">${x.temp ? '🚗 臨時接・' : '改'}${PK[x.slot].label}</span>` +
     `${x.reason ? `<span class="pk-why">${esc(x.reason)}</span>` : ''}<button type="button" class="btn btn-secondary btn-sm" data-date="${esc(x.date)}" onclick="cancelPickupDate(this)">取消</button></div>`).join('')
     : '<div class="hint" style="margin:0">目前沒有單日例外</div>';
 }
@@ -3075,18 +3085,59 @@ function refreshPickupDates(modal, studentId) {
 }
 async function addPickupDate(btn) {
   const modal = btn.closest('.modal'), studentId = modal.querySelector('#m-pkd-add').dataset.sid;
-  const date = modal.querySelector('#m-pkd-date').value, slot = modal.querySelector('#m-pkd-slot').value;
+  const date = modal.querySelector('#m-pkd-date').value, pick = modal.querySelector('#m-pkd-slot').value;
+  const temp = pick.startsWith('temp-'), slot = pick.replace('temp-', '');
   if (!date) { toast('請先選擇例外的日期', true); return; }
   if (date < STATE.today) { toast(errMsg('DATE_PAST'), true); return; }
-  const res = await doWrite('setPickupSlot', { studentId, date, slot, reason: modal.querySelector('#m-pkd-reason').value.trim() }, () => loadStudents(true));
+  const res = await doWrite('setPickupSlot', { studentId, date, slot, temp, reason: modal.querySelector('#m-pkd-reason').value.trim() }, () => loadStudents(true));
   if (!res) return;
-  if (res.src !== 'date') toast(`${mdw(date)} 本來就是${PK[res.slot].label}，不需要另外設定例外`);
+  if (res.src !== 'date' && res.src !== 'temp') toast(`${mdw(date)} 本來就是${PK[res.slot].label}，不需要另外設定例外`);
   if (modal.isConnected) { modal.querySelector('#m-pkd-reason').value = ''; refreshPickupDates(modal, studentId); }
 }
 async function cancelPickupDate(btn) {
   const modal = btn.closest('.modal'), studentId = modal.querySelector('#m-pkd-add').dataset.sid;
   const res = await doWrite('setPickupSlot', { studentId, date: btn.dataset.date, slot: '' }, () => loadStudents(true));
   if (res) refreshPickupDates(modal, studentId);
+}
+
+/* ---- 臨時接送：固定自走／自送的學生，某一天改成要接（老師與管理員共用同一份資料） ---- */
+async function openTempPickup() {
+  const rc = STATE.rollcall;
+  if (!rc) return;
+  const r = await api('listStudents', { schoolId: rc.schoolId });
+  // 只有設定固定自走／自送的學生需要登記
+  const students = r.students.filter(st => (st.selfDropDays || []).length || (st.selfWalkDays || []).length);
+  const days = st => [['自送', st.selfDropDays], ['自走', st.selfWalkDays]].filter(x => (x[1] || []).length)
+    .map(x => x[0] + '週' + x[1].map(d => '一二三四五'[d - 1]).join('')).join('、');
+  const items = [];
+  students.forEach(st => (st.pickupDates || []).filter(x => x.temp).forEach(x => items.push(Object.assign({ st }, x))));
+  items.sort((a, b) => a.date.localeCompare(b.date));
+  const school = (STATE.schools || []).find(s => s.id === rc.schoolId);
+  const modal = buildModal(`臨時進班／接送：${school ? school.name : ''}`, `
+    ${exTabsHtml('pickup')}
+    <p class="hint" style="margin-top:0">固定自走／自送的學生某一天需要我們接時在這裡登記，只影響那一天。</p>
+    <div class="pkd-add" style="display:grid;grid-template-columns:minmax(0,1fr)">
+      <select id="t-tp-st" aria-label="學生">${students.map(st => `<option value="${esc(st.id)}">${esc(st.grade)} ${esc(st.name)}（${days(st)}）</option>`).join('')}</select>
+      <input type="date" id="t-tp-date" min="${esc(STATE.today || '')}" aria-label="日期">
+      <select id="t-tp-slot" aria-label="接送時段"><option value="pm">下午接</option><option value="noon">中午接</option></select>
+      <input id="t-tp-reason" maxlength="30" placeholder="備註（選填，例如地點、時間）" aria-label="備註" style="min-width:120px">
+      <button type="button" class="btn btn-primary btn-sm" id="t-tp-add"${students.length ? '' : ' disabled'}>登記</button>
+    </div>
+    <div class="pkd-list" style="margin-top:12px">${items.length ? items.map((x, i) => `<div class="pkd-item"><b>${esc(mdw(x.date))}</b><span>${esc(x.st.name)}</span><span class="pk-tag pk-${x.slot}">${PK[x.slot].label}</span>${x.reason ? `<span class="pk-why">${esc(x.reason)}</span>` : ''}<button type="button" class="btn btn-secondary btn-sm" data-i="${i}">取消</button></div>`).join('') : '<div class="hint" style="margin:0">目前沒有臨時接送</div>'}</div>
+  `, null, { hideConfirm: true, wide: true });
+  const save = async (studentId, payload, msg) => {
+    const res = await doWrite('setPickupSlot', Object.assign({ studentId }, payload), null, msg);
+    if (!res) return;
+    await refreshRollCallKeepEdits(studentId);
+    await openTempPickup();
+  };
+  wireExTabs(modal);
+  modal.querySelector('#t-tp-add').onclick = () => {
+    const date = modal.querySelector('#t-tp-date').value;
+    if (!date) { toast('請先選擇日期', true); return; }
+    save(modal.querySelector('#t-tp-st').value, { date, slot: modal.querySelector('#t-tp-slot').value, temp: true, reason: modal.querySelector('#t-tp-reason').value.trim() }, '已登記臨時接送');
+  };
+  modal.querySelectorAll('button[data-i]').forEach(b => { b.onclick = () => { const x = items[b.dataset.i]; save(x.st.id, { date: x.date, slot: '' }, '已取消臨時接送'); }; });
 }
 
 function deleteStudent(id) { return deleteStudentsByIds([id]); }
